@@ -58,11 +58,7 @@ public:
 
 	void flowStart(const std::string& netInterface);
 
-	std::thread flowThread(const std::string& netInterface)
-	{
-		return std::thread([=]
-		{	flowStart(netInterface);});
-	}
+	std::thread flowThread(const std::string& netInterface);
 
 private:
 

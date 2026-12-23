@@ -788,5 +788,15 @@ vector<uint>* NetworkFlow::getSessionOnBytesVector()
 	return (ptr_session_nBytes);
 }
 
+uint NetworkFlow::getFlowId() const
+{
+	return flowId;
+}
+
+void NetworkFlow::setFlowId(uint flowId)
+{
+	this->flowId = flowId;
+}
+
 } // namespace core
 } // namespace simitar

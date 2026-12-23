@@ -15,20 +15,7 @@ using namespace simitar::core;
 using namespace simitar::utils;
 using namespace simitar::statistics;
 
-namespace
-{
-
-/// D-ITG inter-departure options: the option of each model D-ITG can draw
-/// from, and whether D-ITG takes the two parameters in the reverse order.
-struct DitgIdtOption
-{
-	stochastic_functions model;
-	const char* option;
-	int nParameters;
-	bool reversed;
-};
-
-const DitgIdtOption DITG_IDT_OPTIONS[] =
+const DitgFlow::DitgIdtOption DitgFlow::DITG_IDT_OPTIONS[] =
 {
 { WEIBULL, " -W ", 2, false },
 { NORMAL, " -N ", 2, false },
@@ -37,8 +24,7 @@ const DitgIdtOption DITG_IDT_OPTIONS[] =
 { CAUCHY, " -Y ", 2, true },
 { CONSTANT, " -C ", 1, false } };
 
-/// @return the D-ITG option for the model, or "" if D-ITG has none
-std::string ditgInterDepartureOption(const StochasticModelFit& model)
+std::string DitgFlow::ditgInterDepartureOption(const StochasticModelFit& model)
 {
 	for (const DitgIdtOption& o : DITG_IDT_OPTIONS)
 	{
@@ -58,7 +44,6 @@ std::string ditgInterDepartureOption(const StochasticModelFit& model)
 	return "";
 }
 
-} // namespace
 
 /**
  * Must sett time scale factor

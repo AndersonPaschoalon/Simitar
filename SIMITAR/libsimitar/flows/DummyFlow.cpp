@@ -163,5 +163,11 @@ void DummyFlow::fsleep(time_sec sleep_time, sleep_method sleepMethod)
 	}
 }
 
+std::thread DummyFlow::flowThread(const std::string& netInterface)
+{
+	return std::thread([=]
+	{	flowStart(netInterface);});
+}
+
 } // namespace flows
 } // namespace simitar

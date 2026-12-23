@@ -922,6 +922,17 @@ private:
 	bool test_cdf_cauchy();
 	bool test_fitModelsInterArrival();
 	bool test_newFittings();
+
+	// expected parameters of a fit, in a unit test
+	struct ExpectedFit
+	{
+		// label of the model
+		const char* name;
+		// expected param1
+		double p1;
+		// expected param2
+		double p2;
+	};
 	bool test_modelSelection();
 };
 

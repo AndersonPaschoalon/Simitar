@@ -47,14 +47,7 @@ public:
 	/**
 	 * @brief Creates a not void stochastic model
 	 */
-	StochasticModelFit()
-	{
-		m_modelName = NO_MODEL;
-		m_param1 = 0;
-		m_param2 = 0;
-		m_aic = datum::nan;
-		m_bic = datum::nan;
-	}
+	StochasticModelFit();
 
 	/**
 	 * @brief Create a stochastic model.
@@ -113,59 +106,29 @@ public:
 	 * 			Bayesian information criterion</a>
 	 */
 	StochasticModelFit(stochastic_functions sf, double param1, double param2,
-			double aic, double bic)
-	{
-		set(sf, param1, param2, aic, bic);
-	}
+			double aic, double bic);
 
 	StochasticModelFit(char* modelStr, double param1, double param2, double aic,
-			double bic)
-	{
-		set(modelStr, param1, param2, aic, bic);
-	}
+			double bic);
 
 	StochasticModelFit(const std::string& modelStr, double param1, double param2,
-			double aic, double bic)
-	{
-		set(modelStr, param1, param2, aic, bic);
-	}
+			double aic, double bic);
 
 	/**
 	 *
 	 * @return
 	 */
-	double aic() const
-	{
-		return (m_aic);
-	}
-	double bic() const
-	{
-		return (m_bic);
-	}
-	std::string strModelName() const
-	{
-		return (stochasticModelInfo(m_modelName).label);
-	}
+	double aic() const;
+	double bic() const;
+	std::string strModelName() const;
 
 	// <TESTED>
-	void strModelName(char* cStr) const
-	{
-		strcpy(cStr, stochasticModelInfo(m_modelName).label);
-	}
-	stochastic_functions modelName() const
-	{
-		return (m_modelName);
-	}
+	void strModelName(char* cStr) const;
+	stochastic_functions modelName() const;
 
-	double param1() const
-	{
-		return (m_param1);
-	}
+	double param1() const;
 
-	double param2() const
-	{
-		return (m_param2);
-	}
+	double param2() const;
 
 	/**
 	 * @brief Set and stochastic model.
@@ -224,14 +187,7 @@ public:
 	 * 			Bayesian information criterion</a>
 	 */
 	void set(stochastic_functions sf, double param1, double param2, double aic,
-			double bic)
-	{
-		m_modelName = sf;
-		m_param1 = param1;
-		m_param2 = param2;
-		m_aic = aic;
-		m_bic = bic;
-	}
+			double bic);
 
 	/**
 	 * @brief Set and stochastic model
@@ -287,11 +243,7 @@ public:
 	 * 			setted, and the model name is set to NO_MODEL.
 	 */
 	int set(char* modelStr, double param1, double param2, double aic,
-			double bic)
-	{
-		int setRet = set(std::string(modelStr), param1, param2, aic, bic);
-		return (setRet);
-	}
+			double bic);
 
 	/**
 	 * @brief Set and stochastic model
@@ -347,20 +299,7 @@ public:
 	 * 			setted, and the model name is set to NO_MODEL.
 	 */
 	int set(const std::string& modelStr, double param1, double param2, double aic,
-			double bic)
-	{
-		const StochasticModelInfo* info = stochasticModelInfo(modelStr);
-		if (info == NULL)
-		{
-			fprintf(stderr,
-					"Error: No valid stochastic model name `%s`. Setting default value: `%s`\n",
-					modelStr.c_str(), LABEL_NO_MODEL);
-			set(NO_MODEL, param1, param2, aic, bic);
-			return (-1);
-		}
-		set(info->id, param1, param2, aic, bic);
-		return (0);
-	}
+			double bic);
 
 	/**
 	 * Define the information criterion to be uses as comparator ">" and "<"
@@ -369,48 +308,18 @@ public:
 	 *
 	 * @param infoCrit
 	 */
-	void setInforCriterion(information_criterion infoCrit)
-	{
-		m_infoCrit = infoCrit;
-	}
+	void setInforCriterion(information_criterion infoCrit);
 
-	bool operator <(const StochasticModelFit& smf) const
-	{
-		if (m_infoCrit == AIC)
-		{
-			return (m_aic < smf.aic());
-		}
-		else
-		{
-			return (m_bic < smf.bic());
-		}
-	}
+	bool operator <(const StochasticModelFit& smf) const;
 
-	bool operator >(const StochasticModelFit& smf) const
-	{
-		if (m_infoCrit == AIC)
-		{
-			return (m_aic > smf.aic());
-		}
-		else
-		{
-			return (m_bic > smf.bic());
-		}
-	}
+	bool operator >(const StochasticModelFit& smf) const;
 
 	/**
 	 * @brief
 	 *
 	 * @param other
 	 */
-	StochasticModelFit(const StochasticModelFit& other)
-	{
-		m_modelName = other.modelName();
-		m_param1 = other.param1();
-		m_param2 = other.param2();
-		m_aic = other.aic();
-		m_bic = other.bic();
-	}
+	StochasticModelFit(const StochasticModelFit& other);
 
 	/**
 	 * @brief
@@ -418,48 +327,19 @@ public:
 	 * @param other
 	 * @return
 	 */
-	StochasticModelFit& operator=(const StochasticModelFit& other) noexcept
-	{
-		if (this != &other)
-		{
-			//m_modelName = other.m_modelName;
-			m_modelName = other.modelName();
-			m_param1 = other.param1();
-			m_param2 = other.param2();
-			m_aic = other.aic();
-			m_bic = other.bic();
-			m_infoCrit = other.m_infoCrit;
-		}
-		else
-		{
-			cerr
-					<< "Attempted assignment of a StochasticModelFit object to itself"
-					<< endl;
-		}
-
-		return (*this);
-	}
+	StochasticModelFit& operator=(const StochasticModelFit& other) noexcept;
 
 	/**
 	 * @brief
 	 */
-	void print() const
-	{
-		cout << strModelName() << "(" << m_param1 << ", " << m_param1 << ") "
-				<< "aic=" << m_aic << ", bic=" << m_bic << endl;
-	}
+	void print() const;
 
 	/**
 	 * @brief
 	 *
 	 * @return
 	 */
-	double getRandom()
-	{
-		unsigned seed =
-				std::chrono::system_clock::now().time_since_epoch().count();
-		return (getRandom(seed));
-	}
+	double getRandom();
 
 	/**
 	 * @brief
@@ -467,24 +347,9 @@ public:
 	 * @param seed
 	 * @return
 	 */
-	double getRandom(unsigned seed)
-	{
-		// the draw itself is the one of the generators (StochasticSampler)
-		std::mt19937_64 generator(seed);
-		const DistributionFamily* family =
-				stochasticModelInfo(m_modelName).family;
-		return ((family == NULL) ? .0 :
-						family->sample(generator, m_param1, m_param2));
-	}
+	double getRandom(unsigned seed);
 
-	void unity_tests()
-	{
-		RegressionTests rt;
-
-		rt.printHeader("class StochasticModelFit");
-		rt.printTestResult("set method", test_set());
-		rt.printTestResult("getRandom method", test_ramdom());
-	}
+	void unity_tests();
 
 private:
 
@@ -517,301 +382,9 @@ private:
 	////////////////////////////////////////////////////////////////////////////
 	/// Unity tests
 	////////////////////////////////////////////////////////////////////////////
-	bool test_set()
-	{
-		//MESSER_LOG_INIT(LOG_LEVEL_SF);
+	bool test_set();
 
-		cout << "*4 Error messages should appear now*" << endl;
-
-		int rr = 0;
-		double alpha = 1.2;
-		double beta = 0.314;
-		double aa = -15;
-		double bb = -7;
-		char charM1[100];
-		char charM2[100];
-		strcpy(charM1, LABEL_CAUCHY);
-		strcpy(charM2, LABEL_NO_MODEL);
-		char charM3[] = "Blind Guardian";
-		char charM4[] = "NO_MODEL";
-		std::string strM1 = LABEL_CAUCHY;
-		std::string strM2 = LABEL_NO_MODEL;
-		std::string strM3 = "Blind Guardian";
-		std::string strM4 = "NO_MODEL";
-		char charM5[100];
-		char charM6[100];
-		char charM7[100];
-		char charM8[100];
-		char charM9[100];
-		char charM10[100];
-		char charM11[100];
-		char charM12[100];
-		char charM13[100];
-		char charM14[100];
-		char charM15[100];
-		char charM16[100];
-		strcpy(charM5, LABEL_EXPONENTIAL);
-		strcpy(charM6, LABEL_EXPONENTIAL_LINEAR_REGRESSION);
-		strcpy(charM7, LABEL_EXPONENTIAL_MEAN);
-		strcpy(charM8, LABEL_NORMAL);
-		strcpy(charM9, LABEL_NO_MODEL);
-		strcpy(charM10, LABEL_PARETO);
-		strcpy(charM11, LABEL_PARETO_LINEAR_REGRESSION);
-		strcpy(charM12, LABEL_PARETO_MAXIMUM_LIKEHOOD);
-		strcpy(charM13, LABEL_SINGLE_PACKET);
-		strcpy(charM14, LABEL_WEIBULL);
-		strcpy(charM15, LABEL_CAUCHY);
-		strcpy(charM16, LABEL_CONSTANT);
-
-		//MESSER_DEBUG("charM1=%s  @<%s, %s>", charM1);
-
-		/// char
-		rr = set(charM1, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM1);
-			return (false);
-		}
-		rr = set(charM2, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			return (false);
-		}
-		rr = set(charM3, alpha, beta, aa, bb);
-		if (rr == 0)
-		{
-			return (false);
-		}
-		rr = set(charM4, alpha, beta, aa, bb);
-		if (rr == 0)
-		{
-			return (false);
-		}
-		/// string
-		rr = set(strM1, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			return (false);
-		}
-		rr = set(strM2, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			return (false);
-		}
-		rr = set(strM3, alpha, beta, aa, bb);
-		if (rr == 0)
-		{
-			return (false);
-		}
-		rr = set(strM4, alpha, beta, aa, bb);
-		if (rr == 0)
-		{
-			return (false);
-		}
-		rr = set(charM5, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM5);
-			return (false);
-		}
-		rr = set(charM6, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
-			return (false);
-		}
-		rr = set(charM6, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
-			return (false);
-		}
-		rr = set(charM6, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
-			return (false);
-		}
-		rr = set(charM7, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM7);
-			return (false);
-		}
-		rr = set(charM8, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM8);
-			return (false);
-		}
-		rr = set(charM9, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM9);
-			return (false);
-		}
-		rr = set(charM10, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM10);
-			return (false);
-		}
-		rr = set(charM11, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM11);
-			return (false);
-		}
-		rr = set(charM12, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM12);
-			return (false);
-		}
-		rr = set(charM13, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM13);
-			return (false);
-		}
-		rr = set(charM14, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM14);
-			return (false);
-		}
-		rr = set(charM15, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM15);
-			return (false);
-		}
-		rr = set(charM16, alpha, beta, aa, bb);
-		if (rr < 0)
-		{
-			//MESSER_CRIT("Test error at %s  @<%s, %s>", charM16);
-			return (false);
-		}
-
-		//MESSER_LOG_END();
-		return (true);
-	}
-
-	bool test_ramdom()
-	{
-		cout << "getRandom: This is a just a visual test\n";
-
-		const int nrolls = 1000; // number of experiments
-		const int nstars = 500; // maximum number of stars to distribute
-
-		this->set(WEIBULL, 2.0, 4.0, 0, 0);
-		unsigned seed = 77;
-		int pw[10] =
-		{ };
-
-		for (int i = 0; i < nrolls; ++i)
-		{
-			double number = this->getRandom(seed);
-			seed++;
-			if (number < 10)
-				++pw[int(number)];
-		}
-
-		std::cout << "weibull_distribution (2.0,4.0):" << std::endl;
-
-		for (int i = 0; i < 10; ++i)
-		{
-			std::cout << i << "-" << (i + 1) << ": ";
-			std::cout << std::string(pw[i] * nstars / nrolls, '*') << std::endl;
-		}
-
-		this->set(EXPONENTIAL, 3.5, 0, 0, 0);
-
-		const int nintervals = 20; // number of intervals
-
-		int pe[nintervals] =
-		{ };
-
-		for (int i = 0; i < nrolls; ++i)
-		{
-			double number = this->getRandom();
-			if (number < 1.0)
-				++pe[int(nintervals * number)];
-		}
-
-		std::cout << "exponential_distribution (3.5):" << std::endl;
-		std::cout << std::fixed;
-		std::cout.precision(1);
-
-		for (int i = 0; i < nintervals; ++i)
-		{
-			std::cout << float(i) / nintervals << "-"
-					<< float(i + 1) / nintervals << ": ";
-			std::cout << std::string(pe[i] * nstars / nrolls, '*') << std::endl;
-		}
-
-		this->set(NORMAL, 5.0, 2.0, 0, 0);
-
-		int pn[10] =
-		{ };
-
-		for (int i = 0; i < nrolls; ++i)
-		{
-			double number = this->getRandom();
-			if ((number >= 0.0) && (number < 10.0))
-				++pn[int(number)];
-		}
-
-		std::cout << "normal_distribution (5.0,2.0):" << std::endl;
-
-		for (int i = 0; i < 10; ++i)
-		{
-			std::cout << i << "-" << (i + 1) << ": ";
-			std::cout << std::string(pn[i] * nstars / nrolls, '*') << std::endl;
-		}
-
-		this->set(CAUCHY, 5.0, 1.0, 0, 0);
-
-		int pc[10] =
-		{ };
-
-		for (int i = 0; i < nrolls; ++i)
-		{
-			double number = this->getRandom();
-			if ((number >= 0.0) && (number < 10.0))
-				++pc[int(number)];
-		}
-
-		std::cout << "cauchy_distribution (5.0,1.0):" << std::endl;
-
-		for (int i = 0; i < 10; ++i)
-		{
-			std::cout << i << "-" << (i + 1) << ": ";
-			std::cout << std::string(pc[i] * nstars / nrolls, '*') << std::endl;
-		}
-
-		this->set(PARETO, 0.1, 0.5, 0, 0);
-
-		int pp[10] =
-		{ };
-
-		for (int i = 0; i < nrolls; ++i)
-		{
-			double number = this->getRandom();
-			if ((number >= 0.0) && (number < 10.0))
-				++pp[int(number)];
-		}
-
-		std::cout << "pareto_distribution (0.1, 0.5):" << std::endl;
-
-		for (int i = 0; i < 10; ++i)
-		{
-			std::cout << i << "-" << (i + 1) << ": ";
-			std::cout << std::string(pp[i] * nstars / nrolls, '*') << std::endl;
-		}
-
-		return (true);
-	}
+	bool test_ramdom();
 };
 
 //int compareBic(const void* a, const void* b);

@@ -1195,13 +1195,7 @@ bool ModelFitter::test_newFittings()
 	// by numerical optimization).
 	vec interArrival = sort(interArrivalSample) + min_time;
 	const double acErr = 1e-6;
-	struct Expected
-	{
-		const char* name;
-		double p1;
-		double p2;
-	};
-	const Expected expected[] =
+	const ExpectedFit expected[] =
 	{
 	{ "weibull-wls", 0.22331529, 0.00071097885 },
 	{ "exponential-wls", 7.9540363, 0 },
@@ -1213,7 +1207,7 @@ bool ModelFitter::test_newFittings()
 	vec paramVec = zeros<vec>(2);
 	vec infoCriterion = zeros<vec>(2);
 	bool ok = true;
-	for (const Expected& e : expected)
+	for (const ExpectedFit& e : expected)
 	{
 		const std::string name = e.name;
 		if (name == "weibull-wls")

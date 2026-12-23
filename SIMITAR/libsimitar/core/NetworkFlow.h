@@ -275,15 +275,9 @@ public:
 	//DEBUG
 	void printModels();
 
-	uint getFlowId() const
-	{
-		return flowId;
-	}
+	uint getFlowId() const;
 
-	void setFlowId(uint flowId)
-	{
-		this->flowId = flowId;
-	}
+	void setFlowId(uint flowId);
 
 private:
 

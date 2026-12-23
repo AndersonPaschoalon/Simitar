@@ -59,9 +59,7 @@ typedef enum stochastic_functions_enum
 class DistributionFamily
 {
 public:
-	virtual ~DistributionFamily()
-	{
-	}
+	virtual ~DistributionFamily();
 
 	/**
 	 * @return the name of the family (e.g. "weibull")

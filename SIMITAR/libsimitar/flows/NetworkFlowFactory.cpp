@@ -37,24 +37,15 @@ NetworkFlowFactory::~NetworkFlowFactory()
 namespace
 {
 
-/// An engine of the generator: its names, whether it was built, the system
-/// package of its dependency, and how to create its flows.
-struct Engine
-{
-	const char* name;
-	const char* alias;
-	bool built;
-	const char* package;
-	core::NetworkFlow* (*create)();
-};
-
 template<typename Flow>
 core::NetworkFlow* create()
 {
 	return new Flow;
 }
 
-const Engine ENGINES[] =
+} // namespace
+
+const NetworkFlowFactory::Engine NetworkFlowFactory::ENGINES[] =
 {
 { "dummy", "", true, "", &create<DummyFlow> },
 #if SIMITAR_HAVE_IPERF
@@ -74,6 +65,9 @@ const Engine ENGINES[] =
 #endif
 };
 
+namespace
+{
+
 std::string lowerCase(const std::string& str)
 {
 	std::string lc = str;
@@ -81,7 +75,10 @@ std::string lowerCase(const std::string& str)
 	return lc;
 }
 
-const Engine* findEngine(const std::string& name)
+} // namespace
+
+const NetworkFlowFactory::Engine* NetworkFlowFactory::findEngine(
+		const std::string& name)
 {
 	const std::string lc = lowerCase(name);
 	for (const Engine& e : ENGINES)
@@ -94,7 +91,6 @@ const Engine* findEngine(const std::string& name)
 	return NULL;
 }
 
-} // namespace
 
 core::NetworkFlow* NetworkFlowFactory::make_flow(const std::string& choise)
 {
