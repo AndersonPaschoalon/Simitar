@@ -196,9 +196,25 @@ xargs -a apt-packages.txt sudo apt-get install -y
 cmake -S . -B build && cmake --build build -j
 ```
 
-The system libraries (SQLite, Armadillo, libtins) are found with
-`find_package` or `find_path`; when one is missing, the configuration
-stops and names the package to install. The file `apt-packages.txt`
+SQLite and Armadillo, which the analyzer and the generator need, are
+found with `find_package`; when one is missing, the configuration stops
+and names the package to install. The dependencies of the generator
+engines are optional: libtins for the `tins` engine, and the programs of
+Iperf 2 (2.0.9 or later, the version the engine's options require) and of
+D-ITG (`ITGSend`, `ITGRecv`) for the `iperf` and `ditg` engines, all
+installed from the system packages. When one is missing, or Iperf is
+older or is Iperf 3, CMake prints a warning, does not compile the source
+of that engine, and records the engines built in a generated header,
+`utils/Engines.h`; the factory of the engines, now a table, and
+`simitar-gen --tool` report an engine that was not built, with the
+package to install, instead of falling back silently on the dummy engine.
+We considered building Iperf and D-ITG from sources, as Git submodules
+compiled by CMake, and kept the system packages: D-ITG has no official
+repository, and its sources do not build with gcc 11 or later without
+the patch the Debian package applies. The Iperf 2.0.9 that the repository
+used to version in `deps/` was not a modified one, but a snapshot of June
+2016, three months before the release; any Iperf 2 from 2.0.9 on accepts
+the options of the engine. The file `apt-packages.txt`
 lists every system package, one per line, so that one command installs
 them. The header-only dependencies need no installation. The sources of
 plog and rapidxml are versioned in `SIMITAR/third_party/`, one folder per
@@ -782,7 +798,9 @@ control and listed in `.gitignore`. History not rewritten.
 declared in `project(VERSION 0.5.0.0)` and generated into
 `utils/Version.h`; the workspace script no longer exports it. `CDT_V2`
 became the option `SIMITAR_CDT_V2`. The workspace script derives its own
-location. `popen2` checks the result of `pipe()`.
+location. `popen2` checks the result of `pipe()`. libtins, Iperf 2
+(>= 2.0.9), and D-ITG are optional: a missing one disables its engine with
+a warning (`utils/Engines.h`, `NetworkFlowFactory::is_available`).
 
 **A.3 Python: uv.** `pyproject.toml` and `uv.lock`; `collections.abc`;
 docstring escape; root privilege only for live captures; the sniffer's

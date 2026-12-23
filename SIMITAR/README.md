@@ -35,6 +35,14 @@ comes from the system package or is downloaded by CMake. The executables are pla
 cmake -S . -B build
 cmake --build build -j
 ```
+SQLite and Armadillo are required: without them, the configuration stops.
+The dependencies of the generator engines are optional: libtins (`tins`
+engine), Iperf 2.0.9 or later (`iperf`), and D-ITG (`ditg`). When one is
+missing, CMake prints a warning and builds SIMITAR without that engine;
+the summary of the configuration lists the engines built, and so does
+`simitar-gen --help`. Install the package and run `cmake` again to add
+the engine.
+
 The sniffer is written in Python, and its environment is managed by
 [uv](https://docs.astral.sh/uv/); `uv run` creates it on the first execution:
 ```bash

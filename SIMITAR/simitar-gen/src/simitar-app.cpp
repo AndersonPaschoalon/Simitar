@@ -7,6 +7,7 @@
 #include "utils/PlogMacros.h"
 #include "core/NetworkTrace.h"
 #include "flows/DummyFlow.h"
+#include "flows/NetworkFlowFactory.h"
 #include "core/Defines.h"
 #include "core/Protocol.h"
 #include "utils/SimitarWorkspace.h"
@@ -70,7 +71,7 @@ int main(int argc, char** argv)
 				"Operation mode, as a client or a server", false, "client",
 				"string");
 		TCLAP::ValueArg<std::string> tool_arg("t", "tool",
-				"Tool used to generate the traffic", true, "", "string");
+				"Engine used to generate the traffic. Built in this binary: " + NetworkFlowFactory::support_tools(), true, "", "string");
 		TCLAP::ValueArg<std::string> in_arg("x", "xml",
 				"Compact Trace Descriptor XML. They are salved at data/xml/ directory.",
 				true, "", "string");
@@ -131,6 +132,16 @@ int main(int argc, char** argv)
 		{
 			cli_error_messege(tool, "tool",
 					"dummy, iperf, ditg, tins, libtins, ostinato");
+			exit(ERROR_INVALID_ASSIGNMENT);
+		}
+		if (tool != "ostinato" && !flows::NetworkFlowFactory::is_available(tool))
+		{
+			std::cerr << "Error: the engine `" << tool
+					<< "` was not built, because its dependency was missing when "
+					<< "SIMITAR was configured. Install the package "
+					<< flows::NetworkFlowFactory::package_of(tool)
+					<< " and build SIMITAR again. Engines built: "
+					<< flows::NetworkFlowFactory::support_tools() << std::endl;
 			exit(ERROR_INVALID_ASSIGNMENT);
 		}
 

@@ -37,6 +37,10 @@ releases are listed on the GitHub releases page.
   rapidxml are versioned as sources in `SIMITAR/third_party/`, one folder
   per library and version (see its `README.md`); tclap comes from the
   system or from `FetchContent`. The `deps/` folder of tarballs is gone.
+  The dependencies of the engines (libtins, Iperf 2 >= 2.0.9, D-ITG) are
+  optional: when one is missing, CMake warns and builds SIMITAR without
+  that engine, and `simitar-gen --tool` refuses it with the package to
+  install.
 - **Version in one place.** `project(VERSION 0.5.0.0)` and the version
   name in `CMakeLists.txt` generate `utils/Version.h`; the workspace
   script no longer exports `SIMITAR_VERSION_TAG` and
