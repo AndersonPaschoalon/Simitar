@@ -28,16 +28,18 @@ buffer overflows of the analyzer, organized the library into namespaces,
 and rewrote the libtins engine so that each "on" period draws its
 inter-packet times and packet sizes from the fitted models, with a
 reproducible seed and a timer that combines `select()` with polling. On a
-10-second capture of 3351 flows, the generator runs every flow to the end
-and sends 83.3% of the captured packets: more than 98% for the light-tailed
-models, and much less for the heavy-tailed fits with a shape parameter
-below one, whose draws exceed the "on" window. Rather than overriding the
-models the criterion selects, we expose this trade-off as one parameter,
-a limit on how far an "on" period may extend beyond its captured
-duration, from no extension to as long as its captured packets need. We
-also found that the Cauchy fit of the C++ code never worked, because of
-an octal literal, and replaced the gradient descent shared by the
-linear-regression fits with an exact least-squares solution. We also assess the
+10-second capture of 3351 flows, the generator runs every flow to the end.
+We found two defects of the C++ analyzer that had distorted its fits
+since 2017: the Cauchy fit never worked, because of an octal literal, and
+the four fits by linear regression paired the samples, in time order, with
+a sorted empirical CDF. With both fixed, the gradient descent of these
+fits replaced by an exact least-squares solution, a weighted variant of
+each fit, and two new candidate models, the lognormal and the gamma, the
+generator sends 95.1% of the captured packets of that trace, against
+82.9% before. The loss left comes from heavy-tailed fits, whose draws
+exceed the "on" window; rather than overriding the models the criterion
+selects, we expose this trade-off as one parameter, a limit on how far an
+"on" period may extend beyond its captured duration. We also assess the
 modeling of the "on" and "off" periods, which the code accommodates
 without structural changes but which our traces cannot support
 statistically.
@@ -65,8 +67,9 @@ implementation of the hierarchical LiTGen model
 archiving SIMITAR, we wanted it in a state that anyone can build, run, and
 read, and in which its central idea, generating traffic from the selected
 models, works end to end. We set ourselves the same rules as in the
-refactoring of Swing: we do not change the modeling, every change fixes a
-defect or completes an unfinished feature, every decision is written
+refactoring of Swing: we keep the modeling approach, every change fixes a
+defect, completes an unfinished feature, or adds a candidate model that
+the information criteria rank like the others, every decision is written
 down, and the repository holds no absolute path of any machine.
 
 Our contributions are the following:
@@ -74,10 +77,12 @@ Our contributions are the following:
 - a build from a fresh clone with CMake and uv, with the system packages
   listed in one file (Section 3.2);
 - the fix of the buffer overflows that crashed the trace analyzer on
-  large traces, with an analysis of their root cause, and of the Cauchy
-  fit, which never worked in the C++ code (Section 3.3);
+  large traces, with an analysis of their root cause, and of two defects
+  that distorted the fits by linear regression (Section 3.3);
 - one least-squares regression, in closed form, shared by the four
-  models fitted by linear regression (Section 3.4);
+  models fitted by linear regression, a weighted variant of each, the
+  lognormal and gamma models, and a registry of the models that replaces
+  the chains of conditionals spread over the code (Section 3.4);
 - a library organized in namespaces that separate the modeling, the
   generator engines, the database, and the utilities (Section 3.5);
 - a libtins engine driven by the stochastic models, with a reproducible
@@ -121,15 +126,19 @@ packet sizes are split into two modes, at or below 500 bytes and above,
 and each mode is fitted separately (`aic-bic-inter-packet-models`).
 
 **Table 2.1 — Inter-packet time models of the CTD, as the analyzer
-fits them, and the meaning of their parameters.**
+fits them, and the meaning of their parameters. The weighted fits
+(`-wls`), the lognormal, and the gamma are added by this work
+(Section 3.4).**
 
 | Model | Fit | `param1` | `param2` |
 |---|---|---|---|
-| `weibull` | linear regression | shape α | scale β |
+| `weibull`, `weibull-wls` | linear regression, weighted | shape α | scale β |
 | `normal` | moments | mean μ | standard deviation σ |
-| `exponential-me`, `exponential-lr` | mean, linear regression | rate λ | — |
-| `pareto-ml`, `pareto-lr` | maximum likelihood, linear regression | shape α | scale x_m |
-| `cauchy` | linear regression | scale γ | location x_0 |
+| `exponential-me`, `exponential-lr`, `exponential-wls` | mean, linear regression, weighted | rate λ | — |
+| `pareto-ml`, `pareto-lr`, `pareto-wls` | maximum likelihood, linear regression, weighted | shape α | scale x_m |
+| `cauchy`, `cauchy-wls` | linear regression, weighted | scale γ | location x_0 |
+| `lognormal` (new) | maximum likelihood | mean μ of log t | deviation σ of log t |
+| `gamma` (new) | maximum likelihood | shape k | scale θ |
 | `constant` | mean | value | — |
 | `single-packet`, `no-model` | — | — | — |
 
@@ -165,13 +174,14 @@ We started from the last commit of the main branch (2019). On Linux Mint
 
 ### 3.1 Principles
 
-We kept every modeling algorithm of the analyzer: the CTD it writes on
-the traces of the repository is the same, byte for byte, before and after
-this work, except for the fixes of Section 3.3 (the model name
-`pareto-lr` and the parameters of the Cauchy fit) and for the exact
-regression of Section 3.4, which changes the parameters of the four models
-fitted by linear regression. The only part we rewrote is the libtins
-engine, whose design was never finished. The version, now
+We kept the modeling approach of the analyzer: every flow is fitted by
+several candidate models, ranked by an information criterion. Until the
+changes of the fits, the CTD it writes on the traces of the repository
+was the same, byte for byte, before and after this work. The fits then
+changed in three steps, each measured separately: the fixes of
+Section 3.3, the exact regression, and the new candidates of
+Section 3.4. The only part we rewrote is the libtins engine, whose design
+was never finished. The version, now
 `0.5.0.0`, is declared once, in `SIMITAR/CMakeLists.txt`.
 
 ### 3.2 Build and dependencies
@@ -289,57 +299,132 @@ results are not affected; its remark that the Cauchy fit is poor because
 of "the quick divergence of the tangent function" does apply to the C++
 code, through this literal. The default parameters the C++ code falls back
 to (γ = 1.94, x₀ = −7.25) are those the prototype found for one of the
-thesis traces. The fix changes the selected model of no flow, on the
-`skype` and `lgw10s` traces; it only lifts the Cauchy fit from the last of
-the seven candidates to the sixth in 47 of the 108 fitted flows of
-`lgw10s`.
+thesis traces.
 
-### 3.4 The linear regressions
+**The order of the samples.** The four fits by linear regression pair
+each sample t with its value of the empirical CDF F. The function that
+computes F sorts the samples, but the vector of samples passed to the
+fits kept the order of the capture: the fits paired the i-th interval in
+time with the i-th smallest value of F, so the line went through points
+with no relation between x and y. The Octave prototype sorted the samples
+(`interArrival = abs(sort(M))`), and so do the unit tests, which is why
+they did not catch it; the C++ analyzer has not sorted them since 2017.
+The thesis results, which come from the prototype, are not affected. With
+unrelated x and y, the slope tends to zero: the Weibull fits, for
+instance, had shapes around 0.1, a distribution far heavier than the data,
+which explains a large part of the losses of the generator we had
+attributed to heavy tails. The samples are now sorted before the fits;
+the fits by moments and maximum likelihood do not depend on the order and
+are not affected. On `lgw10s`, with the regression of Section 3.4, this
+fix alone raises the share of packets the generator sends from 82.9% to
+92.0% (Section 4.3).
 
-Four models are fitted by linear regression: Weibull, Exponential (LR),
-Pareto (LR), and Cauchy. Each one linearizes its CDF: with t the sorted
-samples and F their empirical CDF, some x = h(t) and y = g(F) lie on a
-straight line whose intercept and slope give the parameters
-(`paschoalon-masters-thesis`, Chapter 4). The original code shared one
-gradient descent among the four, with a fixed step (0.01), a fixed number
-of iterations (1500), and no convergence test, which a comment of the
-author had already flagged. Each model then repeated the same steps
-around it: the feature matrix, the conversion of the line into
-parameters, the fallback to default parameters, and the information
-criteria.
+### 3.4 The fitting of the inter-packet models
+
+**One regression, in closed form.** Four models are fitted by linear
+regression: Weibull, Exponential (LR), Pareto (LR), and Cauchy. Each one
+linearizes its CDF: with t the sorted samples and F their empirical CDF,
+some x = h(t) and y = g(F) lie on a straight line whose intercept and
+slope give the parameters (`paschoalon-masters-thesis`, Chapter 4). The
+original code shared one gradient descent among the four, with a fixed
+step (0.01), a fixed number of iterations (1500), and no convergence
+test, which a comment of the author had already flagged. Each model then
+repeated the same steps around it: the feature matrix, the conversion of
+the line into parameters, the fallback to default parameters, and the
+information criteria.
 
 The thesis describes the regression as the method, not the gradient
 descent; the latter was a choice of implementation. We therefore
-separated the two concerns. `linearRegression` fits the line by ordinary
-least squares, in closed form: one pass over the data, nothing to tune,
-and no possible divergence; it reports when the line is undefined (a
-constant x, fewer than two points, or non-finite values). A model is now
-only a `LinearizedModel`: its family, its h and g, the conversion of the
-line into its parameters, with the domain checks (for instance γ > 0 for
-the Cauchy fit), and its defaults. One function, `linearizedFitting`,
-fits any of them. When the line or the parameters are invalid, the model
-takes its defaults, and the information criteria rank it as they rank
-every other fit; the defaults are values the prototype found on one of
-the thesis traces, and they rarely survive the ranking.
+separated the two concerns. `linearRegression` fits the line by least
+squares, in closed form: one pass over the data, nothing to tune, and no
+possible divergence; it reports when the line is undefined (a constant x,
+fewer than two points, or non-finite values). A model is now only a
+`LinearizedModel`: its family, its h and g, the derivative g', the
+conversion of the line into its parameters, with the domain checks (for
+instance γ > 0 for the Cauchy fit), and its defaults. One function,
+`linearizedFitting`, fits any of them. When the line or the parameters
+are invalid, the model takes its defaults, and the information criteria
+rank it as they rank every other fit. We checked the new parameters
+against `numpy.polyfit` on the sample of the unit test, which agrees to
+ten digits, and updated the expected values of the test, which came from
+the unconverged descent.
 
-The exact least-squares line is not the same as the line the gradient
-descent reached after 1500 steps, so the parameters of these four models
-change. We checked the new ones against an independent implementation
-(`numpy.polyfit`, on the sample of the unit test), which agrees to ten
-digits, and updated the expected values of the unit test, which came from
-the unconverged descent. Two remarks qualify the change. First, the
-least-squares line in the linearized space is not the maximum of the
-likelihood, and the information criteria judge the likelihood. The
-unconverged descent, which starts from a zero line and stops early,
-acted as an involuntary regularization, and its fits sometimes had a
-better AIC: on the 108 fitted flows of `lgw10s`, the exact line has the
-better AIC in 137 of the 224 comparisons where the two differ, and the
-descent in 87; for the Cauchy fit, the exact line wins 51 of 53. Second,
-the effect on the selection is small: on `lgw10s`, the selected model
-changes for one flow (from `pareto-ml` to `weibull`), and on `skype` for
-none. The analysis of `lgw10s` takes 204 s instead of 330 s. The
-descriptors already in the repository were not regenerated: they remain
-valid outputs of the previous version.
+**The exact line is not the best fit.** The least-squares line in the
+linearized space is not the maximum of the likelihood, which the
+information criteria judge. On the 108 fitted flows of `lgw10s`, with the
+samples sorted (Section 3.3), the descent, which starts from a zero line
+and stops early, gives the better AIC in 224 of the 431 comparisons where
+the two differ, and the exact line in 207; for the Pareto fit, the
+descent wins 96 of 108. The descent acted as an involuntary
+regularization. The cause is that ordinary least squares weighs every
+point of the line equally, while they are far from equally reliable. By
+the delta method, the variance of y = g(F̂) is about g'(F)² F(1 − F)/n:
+near the ends of the CDF, the logarithms of the Weibull, Exponential, and
+Pareto fits, and above all the tangent of the Cauchy fit, amplify the
+noise of F̂. The empirical CDF also reaches F = 1 at the last sample, where
+g diverges, which is why the code adds a small constant inside the
+logarithms and clamps F in the tangent.
+
+**Weighted least squares.** Two standard corrections of the Weibull
+analysis of reliability engineering address both points, with no
+parameter to tune. The samples take their median ranks, by Bernard's
+approximation F_i = (i − 0.3)/(n + 0.4), which never reach 0 or 1; and
+each point weighs the inverse of the variance above,
+w = 1/(g'(F)² F(1 − F)). The solution remains in closed form. Rather than
+replacing the plain fits, we added the weighted ones as new candidates,
+`weibull-wls`, `exponential-wls`, `pareto-wls`, and `cauchy-wls`, and let the
+criteria decide. On `lgw10s`, the weighted fit has a better AIC than the
+plain one in 108 of 108 flows for the Cauchy, 103 for the Pareto, and 72
+for the Weibull; the Exponential is the exception (49 against 59), its
+line being nearly unaffected by the tails. Against the former gradient
+descent, the weighted fits win for all four models.
+
+**Two new models.** The lognormal and the gamma are among the models most
+used for inter-packet times in the literature, and OpenLiTGen draws its
+inter-packet times from a lognormal. Both are fitted by maximum
+likelihood. For the lognormal, μ and σ are the mean and the standard
+deviation (with 1/n) of log t. For the gamma, with
+s = log(mean(t)) − mean(log t), the shape k solves log k − ψ(k) = s, where
+ψ is the digamma function: Minka's approximation gives a first value, and
+Newton's method converges in a few steps; the scale is θ = mean(t)/k. We
+implemented ψ and its derivative with their recurrences and asymptotic
+series. We did not add the chi-square distribution: it is the gamma with
+a scale fixed at 2, so, without a scale parameter, its fit would depend on
+the unit of time. A unit test checks the six new fits against
+independent implementations, `numpy.polyfit` with weights and the
+numerical maximization of `scipy.stats`, to a relative error of 10⁻⁶.
+
+**Effect on the selection.** Table 3.1 gives the model selected for the
+108 fitted flows of `lgw10s`, before and after the new candidates. The
+lognormal beats the Pareto (ML) fit in 97 flows; the weighted Cauchy fit,
+which the plain fit never approached, is selected for 31 flows. On `skype`,
+the selection of its four fitted flows moves to the gamma (2), the
+lognormal (1), and the Pareto (ML) fit (1). The analysis of `lgw10s`
+takes 222 s with the 14 candidates, against 204 s with the 8 former ones
+and 330 s with the gradient descent.
+
+**Table 3.1 — Selected inter-packet model of the 108 fitted flows of
+`lgw10s` (AIC), with the samples sorted.**
+
+| Candidates | Selected models |
+|---|---|
+| former (8) | `weibull` 61, `normal` 32, `pareto-ml` 14, `exponential-me` 1 |
+| with the new ones (14) | `lognormal` 46, `cauchy-wls` 31, `gamma` 11, `pareto-ml` 10, `weibull` 5, `weibull-wls` 4, `normal` 1 |
+
+**A registry of the models.** Adding a model used to mean adding a branch
+to six chains of conditionals, spread over four classes: the label of a
+model (twice), the model of a label, the draw of a value (twice), the
+likelihood of the information criteria, and the options of the D-ITG
+engine. `core/StochasticModels.h` replaces them with two pieces. A
+`DistributionFamily`, an instance of the Strategy pattern, holds the
+density and the draw of one distribution; the models that differ only by
+the fitting method share it (`pareto-lr`, `pareto-wls`, and `pareto-ml`
+are all Pareto distributions). The registry is a table with one row per
+model: its identifier, its label in the CTD, and its family. The draws are
+unchanged: with the same seed, 26000 draws of 13 models are identical,
+bit for bit, to those of the former sampler. The descriptors already in
+the repository were not regenerated: they remain valid outputs of the
+previous version, and the generator reads them unchanged.
 
 ### 3.5 Namespaces
 
@@ -389,8 +474,9 @@ The interval comes from the first inter-packet model of the flow, the one
 the criterion selected. The size first chooses a mode, with the
 probability of each mode in the capture, and then draws from the first
 model of that mode, clamped to the range of the mode (1 to 500 bytes, and
-501 to 1514). The normal and Cauchy distributions are truncated at zero by
-rejection, with up to 64 attempts. The drawn size is the size of the
+501 to 1514). Each value is drawn by the distribution family of the model
+(Section 3.4). The normal and Cauchy distributions are truncated at zero
+by rejection, with up to 64 attempts. The drawn size is the size of the
 frame, as captured; the payload is the size minus the sum of the headers
 of each layer. We could not take the size of the built frame as the size
 of the headers, because libtins pads an Ethernet frame to its minimum of
@@ -487,10 +573,10 @@ the number of packets).
 
 The data, however, do not support it. The analyzer fits a model only to
 a list of at least 30 values (`--min-pkts`); below that, it falls back to
-the constant model, that is, the mean. Table 3.1 counts the flows with at
+the constant model, that is, the mean. Table 3.2 counts the flows with at
 least 30 "on" periods in the traces of the database.
 
-**Table 3.1 — Flows with enough "on" periods for a fit, per trace, with
+**Table 3.2 — Flows with enough "on" periods for a fit, per trace, with
 the default cut (`--min-off` = 30 s) and with a cut of 1 s.**
 
 | Trace | Duration | Flows | ≥ 30 periods (30 s) | ≥ 30 periods (1 s) | Most periods (1 s) |
@@ -537,15 +623,18 @@ the mean of the model.**
 | TCP | Pareto (ML), α = 0.19 | 4 / 367 | — | — |
 | TCP | Weibull, shape 0.12 | 22 / 190 | — | — |
 
+We built this CTD before finding the defect of the order of the samples
+(Section 3.3): the Weibull fit of the fourth flow is one of its
+artifacts. We kept it as a test of the engine, which must reproduce
+whatever model it is given, including an extreme one.
+
 The light-tailed models are reproduced: the mean interval is within 2%
 of the model, and the coefficient of variation is that of the family
 (1 for the exponential). The heavy-tailed fits send few packets. A
 Pareto distribution with α ≤ 1 has an infinite mean, and a Weibull with a
 shape of 0.12 has a mean nearly two million times its median: a few draws
 exceed the whole window, which then ends. This is the accepted loss of
-the `timeout` mode (Section 3.6); its size reflects the fit itself, which
-matches the shape of the distribution, not its mean, the same lesson we
-drew from OpenLiTGen.
+the `timeout` mode (Section 3.6).
 
 The `packet-count` mode shows the other side of the trade-off. With the
 same seed, the exponential and normal flows send all their packets (802
@@ -569,36 +658,54 @@ rounding error; with 1 ms, they send 98.4%.
 ### 4.3 The whole `lgw10s` trace
 
 We then generated the CTD of the `lgw10s` trace, 3351 flows over 10 s,
-with seed 7. Every flow ran to its end, with no error, in about 10 s.
-Table 4.2 groups the flows by the selected inter-packet model.
+with seed 7, for each step of the changes of the fits. Every flow ran to
+its end, with no error, in about 10 s. We counted the packets of each
+flow in the capture of the generated traffic, against the captured
+number in the CTD (Table 4.2), and grouped the flows of the final CTD by
+their selected model (Table 4.3).
 
-**Table 4.2 — `lgw10s`, seed 7: packets sent out of the captured packets,
-per selected inter-packet model, in the `timeout` mode (k = 1) and in the
-`compromise` mode with k = 2.**
+**Table 4.2 — `lgw10s`, seed 7: packets sent out of the 24835 captured
+packets, for each step of the changes of the fits.**
 
-| Selected model | `timeout` | `compromise`, k = 2 |
+| CTD | `timeout` | `compromise`, k = 2 |
 |---|---|---|
-| `single-packet` | 100% | 100% |
-| `normal` | 99.7% | 100% |
-| `exponential-me` | 99.7% | 100% |
-| `constant` | 98.4% | 98.6% |
-| `pareto-ml` (59 flows) | 27.0% | 28.2% |
-| `weibull` (10 flows) | 8.8% | 12.7% |
-| **all flows** | **83.3%** | **83.8%** |
+| before: samples in time order, gradient descent | 82.9% | 83.2% |
+| samples sorted, exact regression, former candidates | 92.0% | — |
+| with the weighted fits, the lognormal, and the gamma | 95.1% | 96.5% |
 
-The loss is concentrated in the 69 flows with heavy-tailed fits. Doubling
-the window recovers the few packets that the light-tailed models lost at
-the end of their periods, but barely changes the heavy-tailed ones: a
-larger k cannot hold a draw of hours. Choosing k, or the mode, requires a
-metric of the quality of the generated traffic, which we discuss in
-Section 5.
+**Table 4.3 — `lgw10s`, seed 7, final CTD: packets sent out of the
+captured packets, per selected inter-packet model.**
+
+| Selected model | Captured packets | `timeout` | `compromise`, k = 2 |
+|---|---|---|---|
+| `constant` | 13661 | 98.3% | 98.4% |
+| `lognormal` | 3753 | 88.5% | 91.0% |
+| `cauchy-wls` | 3484 | 98.1% | 99.9% |
+| `gamma` | 1408 | 97.1% | 99.4% |
+| `single-packet` | 1184 | 99.3% | 99.3% |
+| `pareto-ml` | 719 | 64.3% | 74.5% |
+| `weibull` | 266 | 82.0% | 94.7% |
+| `weibull-wls` | 260 | 51.9% | 60.8% |
+| `normal` | 100 | 100% | 100% |
+
+Most of the loss we first attributed to heavy tails was an artifact of
+the order of the samples: once sorted, the Weibull fits are no longer
+extreme, and the loss falls from 17.1% to 8.0% of the packets. The new
+candidates reduce it to 4.9%, mostly because the lognormal and the gamma
+replace Pareto and Weibull fits with lighter tails and a better
+likelihood. With k = 2, the light-tailed models send nearly all their
+packets, and the loss left, 3.5%, is concentrated in the Pareto (ML) and
+weighted Weibull fits, whose largest draws exceed any reasonable limit.
+Choosing k, or the mode, requires a metric of the quality of the
+generated traffic, which we discuss in Section 5.
 
 ### 4.4 The analyzer
 
 The analyzer completes the `lgw10s` trace, on which the original code
-aborted, with a peak memory of 34 MB: in 5 min 30 s with the gradient
-descent, and in 3 min 24 s with the exact regression of Section 3.4. It
-processes the `skype` trace in 0.2 s. The time of `lgw10s` grows with its
+aborted, with a peak memory of 35 MB: in 5 min 30 s with the gradient
+descent, in 3 min 24 s with the exact regression, and in 3 min 42 s with
+the 14 candidates of Section 3.4. It processes the `skype` trace in
+0.3 s. The time of `lgw10s` grows with its
 number of flows; we did not profile it. Before the change of the
 regression, the CTD of the traces the original code could process was
 identical to the one it wrote (Section 3.3).
@@ -609,7 +716,8 @@ All the unit tests pass. "All fitting", which failed since 2017, passed
 after the fix of the Cauchy fit (Section 3.3); its expected parameters for
 the four regressions are now the exact least-squares lines (Section 3.4),
 and the test of the gradient descent gave way to a test of the
-regression. The test "Read and Write to
+regression. A new test checks the weighted fits, the lognormal, and the
+gamma (Section 3.4); the 33 tests pass. The test "Read and Write to
 the XML" failed because its fixture still had an attribute the CTD no
 longer writes (`trafficGenEngine`); we fixed the fixture.
 
@@ -629,11 +737,14 @@ system packages; its analyzer processes the largest trace of the
 repository; and its libtins engine, for the first time, generates traffic
 from the models the analyzer selects. With a light-tailed model, the
 generated intervals have the mean and the variability of the model, and
-the run is reproducible from its seed. The heavy-tailed fits selected by
-the criterion lose most of their packets when the duration of each "on"
-period is kept, and do not end when its number of packets is kept; a
-limit k on the extension of the window spans the two, and the user
-chooses it. Choosing k well, like choosing between the models, needs a
+the run is reproducible from its seed. The fits by linear regression,
+distorted since 2017 by the order of their samples, are now exact, and
+each has a weighted variant; with the lognormal and the gamma as new
+candidates, the generator sends 95.1% of the packets of the largest
+trace, against 82.9% before. The heavy-tailed fits that remain lose part
+of their packets when the duration of each "on" period is kept, and may
+not end when its number of packets is kept; a limit k on the extension
+of the window spans the two, and the user chooses it. Choosing k well, like choosing between the models, needs a
 measure of the quality of the generated traffic. The thesis compared
 traces by their Hurst exponent, among other metrics, but kept it outside
 the generator; a natural next step is to close that loop, adjusting
@@ -677,10 +788,17 @@ location. `popen2` checks the result of `pipe()`.
 docstring escape; root privilege only for live captures; the sniffer's
 log files untracked.
 
-**A.4 Analyzer: fixes.** `almost_zero` of the Cauchy fit was the octal
-literal `000001`, now `0.000001`; the gradient descent, its cost function
-and feature matrices replaced by `linearRegression` (closed form) and
-`linearizedFitting`, with one `LinearizedModel` per model (Section 3.4); `NetworkTrace::writeToFile` without fixed
+**A.4 Analyzer: fixes and models.** `almost_zero` of the Cauchy fit was the octal
+literal `000001`, now `0.000001`; the samples sorted before the fits by
+linear regression (Section 3.3); the gradient descent, its cost function
+and feature matrices replaced by `linearRegression` (closed form, with
+optional weights) and `linearizedFitting`, with one `LinearizedModel` per
+model; new candidates `weibull-wls`, `exponential-wls`, `pareto-wls`,
+`cauchy-wls` (`weightedLinearizedFitting`), `lognormal`, and `gamma`;
+`core/StochasticModels.h` with the distribution families and the registry
+of the models, used by `StochasticModelFit`, `StochasticSampler`,
+`DataProcessor::logLikehood`, and `DitgFlow`; `pdf_uniform`, unused,
+removed (Section 3.4); `NetworkTrace::writeToFile` without fixed
 buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for the lists read from the XML;
 `SimitarWorkspace` with `std::string`; destructor of `NetworkFlow`;
 `pareto-lt` corrected to `pareto-lr`; default CTD format back to v1; v2
@@ -718,10 +836,14 @@ address them.
    limit k, and the termination criterion itself, are chosen without a
    measure of the quality of the generated traffic. The Hurst exponent of
    the capture is a candidate target for a feedback loop.
-2. **A robust Cauchy model**: the location and scale of a Cauchy
-   distribution can be estimated by the median and half the
+2. **A robust Cauchy model, and its truncation**: the location and scale
+   of a Cauchy distribution can be estimated by the median and half the
    interquartile range; this would be a new candidate model, competing in
-   the information criteria with the regression fit.
+   the information criteria with the regression fits. Now that
+   `cauchy-wls` is often selected, one mismatch matters more: its
+   likelihood is that of the whole distribution, while the generator
+   draws from the distribution truncated at zero. The same holds for the
+   normal model.
 3. **Time scale of the CTD in milliseconds.** The analyzer writes one CTD
    in seconds (`.sec.xml`) and one in milliseconds (`.ms.xml`), but only
    the D-ITG engine sets the millisecond scale: the other engines read a

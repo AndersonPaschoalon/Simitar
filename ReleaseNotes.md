@@ -9,14 +9,16 @@ Linux host, with CMake for the C++ components, uv for the sniffer, and the
 system packages listed in `SIMITAR/apt-packages.txt`. The trace analyzer
 no longer crashes on large traces, and the libtins engine of the
 generator, for the first time, draws its inter-packet times and packet
-sizes from the models the analyzer selects. The library is organized in
-namespaces, and the repository no longer versions build outputs. The
+sizes from the models the analyzer selects. The fits by linear
+regression, distorted since 2017, are fixed and exact, and the analyzer
+has six new candidate models. The library is organized in namespaces, and
+the repository no longer versions build outputs. The
 decisions and measurements are in
 `Docs/technical-report/TechnicalReport.md`; the release names are in
 `Docs/Releases.md`. Known issues: with heavy-tailed fits whose shape is
-below one (`pareto-ml`, `weibull`), an "on" period sends far fewer
-packets than captured unless it may extend practically forever
-(`--flow-termination-criteria`); only the D-ITG engine reads
+below one, an "on" period sends fewer packets than captured unless it may
+extend practically forever (`--flow-termination-criteria`); on `lgw10s`
+the generator sends 95.1% of the packets; only the D-ITG engine reads
 the `.ms.xml` descriptors correctly, so the other engines must use the
 `.sec.xml` ones. The release has not been tagged yet. Earlier
 releases are listed on the GitHub releases page.
@@ -68,10 +70,16 @@ releases are listed on the GitHub releases page.
   regression (Weibull, Exponential LR, Pareto LR, Cauchy) share one exact
   least-squares fit, `linearRegression`, and are each described by their
   linearization (`LinearizedModel`); the gradient descent (fixed step, 1500
-  iterations, no convergence test) is gone. Their parameters change: on
-  `lgw10s`, the selected model of 1 flow out of 108 changes, and the
-  analysis is about 40% faster. The descriptors in `data/xml/` were not
-  regenerated.
+  iterations, no convergence test) is gone, and the analysis is about 40%
+  faster. The descriptors in `data/xml/` were not regenerated.
+- **New candidate models.** Weighted least-squares variants of the four
+  regression fits (`weibull-wls`, `exponential-wls`, `pareto-wls`,
+  `cauchy-wls`), with median ranks and inverse-variance weights, and the
+  `lognormal` and `gamma` models, fitted by maximum likelihood. On
+  `lgw10s`, the lognormal, `cauchy-wls`, and the gamma become the selected
+  model of 88 of the 108 fitted flows, and the generator sends 95.1% of
+  the captured packets, against 92.0% with the former candidates. The
+  generators read the new labels; older descriptors remain valid.
 - **`simitar-gen -s/--seed <n>`.** Each flow derives its own seed from
   it, so a run can be repeated; without it, the seed comes from the
   operating system and is logged.
@@ -85,6 +93,11 @@ releases are listed on the GitHub releases page.
   BIC), as the inter-packet models already were.
 - New classes `core::StochasticSampler` and `utils::PreciseTimer`; the
   dummy engine also waits with `PreciseTimer`.
+- `core/StochasticModels.h`: one `DistributionFamily` per distribution
+  (density and draw) and a registry with one row per model, which replace
+  the chains of conditionals on the model in `StochasticModelFit`,
+  `StochasticSampler`, `DataProcessor` and `DitgFlow`. Draws are unchanged
+  for a given seed.
 - `Docs/technical-report/TechnicalReport.md`: the technical report of this
   refactoring. `Docs/Releases.md`: the releases and their lemurs.
 
@@ -94,6 +107,11 @@ releases are listed on the GitHub releases page.
   CDF, `almost_zero`, was written `000001`, an octal literal equal to 1.
   It is now `0.000001`, and the unit test "All fitting" passes. The
   thesis results, computed by the Octave prototype, are not affected.
+- The four fits by linear regression paired the samples, in time order,
+  with their empirical CDF, which is sorted: the samples are now sorted
+  first, as in the Octave prototype. Their Weibull fits were far too
+  heavy-tailed; on `lgw10s`, the generator sends 92.0% of the packets
+  instead of 82.9%. The thesis results are not affected.
 - The trace analyzer aborted with `buffer overflow detected` on large
   traces (for instance `lgw10s`): `NetworkTrace::writeToFile` formatted
   values into fixed-size buffers. It now sizes every string and allocates
