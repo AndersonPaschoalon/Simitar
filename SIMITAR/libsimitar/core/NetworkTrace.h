@@ -28,7 +28,6 @@
 #include "rapidxml-1.13/rapidxml_print.hpp"
 //#include "rapidxml-1.13/rapidxml_iterators.hpp"
 
-
 using namespace rapidxml;
 using std::string;
 using std::cout;
@@ -53,18 +52,11 @@ namespace simitar
 namespace core
 {
 
-
 //namespaces
 
 class NetworkTrace
 {
 public:
-
-	/**
-	 *
-	 */
-	//NetworkFlow* netFlow;
-	vector<NetworkFlow*> networkFlow;
 
 	/**
 	 *
@@ -112,34 +104,9 @@ public:
 	//##########################################################################
 
 	/**
-	 * Returns a string information about the class
-	 */
-	const string toString() const;
-
-	/**
-	 *
-	 */
-	const string& getInfoCaptureDate() const;
-
-	/**
 	 *
 	 */
 	void setInfoCaptureDate(const string& infoCaptureDate);
-
-	/**
-	 *
-	 */
-	const string& getInfoCaptureInterface() const;
-
-	/**
-	 *
-	 */
-	void setInfoCaptureInterface(const string& infoCaptureInterface);
-
-	/**
-	 *
-	 */
-	const string& getInfoCommentaries() const;
 
 	/**
 	 *
@@ -149,18 +116,7 @@ public:
 	/**
 	 *
 	 */
-	const string& getInfoTracename() const;
-
-	/**
-	 *
-	 */
 	void setInfoTracename(const std::string& infoTracename);
-
-	/**
-	 *
-	 */
-	long int getNumberOfFlows() const;
-
 
 	/**
 	 *
@@ -184,13 +140,11 @@ public:
 	void setTerminationCriterion(flow_termination criterion,
 			double maxExtension = DEFAULT_MAX_WINDOW_EXTENSION);
 
-
 	/**
 	 *
 	 * @param networkInterface
 	 */
 	void server(const std::string&  networkInterface);
-
 
 	/**
 	 *
@@ -226,14 +180,6 @@ public:
 	void clientServerIps(const char* serverIpAddr, const char* serverMacAddr,
 			const char* etherInterface = "");
 
-	/**
-	 * Sets a list of IP and MAC addresses provided in a file filename as
-	 * destinations of all flows in the NetworkTrace.
-	 *
-	 * @param filename
-	 */
-	void setFileIpMac(const char* filename, const char* localhost,
-			bool set_mac);
 	//void setFileIpMac(const char* filename, const char* localhost, bool set_mac);
 
 	/**
@@ -242,6 +188,56 @@ public:
 	void regression_tests();
 
 private:
+
+	/**
+	 *
+	 */
+	//NetworkFlow* netFlow;
+	vector<NetworkFlow*> networkFlow;
+
+	/**
+	 * Returns a string information about the class
+	 */
+	const string toString() const;
+
+	/**
+	 *
+	 */
+	const string& getInfoCaptureDate() const;
+
+	/**
+	 *
+	 */
+	const string& getInfoCaptureInterface() const;
+
+	/**
+	 *
+	 */
+	void setInfoCaptureInterface(const string& infoCaptureInterface);
+
+	/**
+	 *
+	 */
+	const string& getInfoCommentaries() const;
+
+	/**
+	 *
+	 */
+	const string& getInfoTracename() const;
+
+	/**
+	 *
+	 */
+	long int getNumberOfFlows() const;
+
+	/**
+	 * Sets a list of IP and MAC addresses provided in a file filename as
+	 * destinations of all flows in the NetworkTrace.
+	 *
+	 * @param filename
+	 */
+	void setFileIpMac(const char* filename, const char* localhost,
+			bool set_mac);
 
 	//atributes
 	//std::string m_trafficGenEngine;

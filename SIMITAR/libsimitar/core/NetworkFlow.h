@@ -77,12 +77,6 @@ public:
 			const uint& npackets, const uint& nbytes,
 			const string& netInterface) = 0;
 
-	inline int getLocalIfIp(char* interface, char* ipaddr);
-
-	inline int getLocalIp(const char* interface, char* ipaddr);
-
-	std::string print();
-
 	void resetCounters();
 
 	///
@@ -112,14 +106,6 @@ public:
 	std::uint64_t getRandomSeed() const;
 	void setRandomSeed(std::uint64_t seed);
 
-	/**
-	 * What ends an ON period (see flow_termination); used by the generators
-	 * that draw from the stochastic models (e.g. TinsFlow).
-	 * @param criterion the termination criterion
-	 * @param maxExtension the limit k of termination_compromise (>= 1);
-	 * ignored by the other criteria, whose k is 1 or infinity
-	 */
-	flow_termination getTerminationCriterion() const;
 	void setTerminationCriterion(flow_termination criterion,
 			double maxExtension = DEFAULT_MAX_WINDOW_EXTENSION);
 
@@ -132,15 +118,12 @@ public:
 	protocol getLinkProtocol() const;
 	void setLinkProtocol(protocol linkProtocol);
 	void setMacAddr(const string& macSrc, const string& macDst);
-	void setMacSrcAddr(const string& macSrc);
 	void setMacDstAddr(const string& macDst);
 	const string& getMacSrcAddr();
 	const string& getMacDstAddr();
 
 	const string& getNetworkDstAddr() const;
 	void setNetworkDstAddr(const string& networkDstAddr);
-	int getNetworkHostListConter() const;
-	void setNetworkHostListConter(int networkHostListConter);
 	protocol getNetworkProtocol() const;
 	void setNetworkProtocol(protocol networkProtocol);
 	const string& getNetworkSrcAddr() const;
@@ -155,9 +138,7 @@ public:
 	uint getTransportDstPort() const;
 	void setTransportDstPort(uint transportDstPort);
 	uint getTransportSctpAssociationId() const;
-	void setTransportSctpAssociationId(uint transportSctpAssociationId);
 	uint getTransportSctpMaxStreams() const;
-	void setTransportSctpMaxStreams(uint transportSctpMaxStreams);
 	uint getTransportSrcPort() const;
 	void setTransportSrcPort(uint transportSrcPort);
 	protocol getTransportProtocol() const;
@@ -272,14 +253,39 @@ public:
 	uint getNumberOfPsMode2Models() const;
 	uint getNumberOfPsMode1Models() const;
 
-	//DEBUG
-	void printModels();
-
 	uint getFlowId() const;
 
 	void setFlowId(uint flowId);
 
 private:
+
+	inline int getLocalIfIp(char* interface, char* ipaddr);
+
+	inline int getLocalIp(const char* interface, char* ipaddr);
+
+	std::string print();
+
+	/**
+	 * What ends an ON period (see flow_termination); used by the generators
+	 * that draw from the stochastic models (e.g. TinsFlow).
+	 * @param criterion the termination criterion
+	 * @param maxExtension the limit k of termination_compromise (>= 1);
+	 * ignored by the other criteria, whose k is 1 or infinity
+	 */
+	flow_termination getTerminationCriterion() const;
+
+	void setMacSrcAddr(const string& macSrc);
+
+	int getNetworkHostListConter() const;
+
+	void setNetworkHostListConter(int networkHostListConter);
+
+	void setTransportSctpAssociationId(uint transportSctpAssociationId);
+
+	void setTransportSctpMaxStreams(uint transportSctpMaxStreams);
+
+	//DEBUG
+	void printModels();
 
 	////////////////////////////////////////////////////////////////////////////
 	/// Flow-level settings

@@ -38,14 +38,22 @@ public:
 	virtual ~RegressionTests();
 	void printHeader(string testName);
 	void printTestResult(string testName, bool result);
-	template<typename T> bool isEqual(const T* vet1, const T* vet2,
-			const int size);
-	template<typename T> bool isEqual(const T val1, const T val2);
 	static bool compareDouble(double val1, double val2);
 	static bool compareDouble(double val1, double val2, double acErr);
+
+private:
+
+	template<typename T> bool isEqual(const T* vet1, const T* vet2,
+			const int size);
+
+	template<typename T> bool isEqual(const T val1, const T val2);
+
 	void wait_int(string msg);
+
 	void wait_int();
+
 	void print(list<double>& theList);
+
 	void print(list<int>& theList);
 
 };
@@ -55,8 +63,6 @@ void printLog(T output, const string& pretty_function)
 {
 	cout << output << " @ " << pretty_function << endl;
 }
-
-
 
 //string strLog(const string& msg, const string& pretty_function)
 //{

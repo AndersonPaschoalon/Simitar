@@ -29,7 +29,6 @@ namespace statistics
 {
 using utils::RegressionTests;
 
-
 /**
  *
  */
@@ -334,6 +333,10 @@ public:
 	 */
 	void print() const;
 
+	void unity_tests();
+
+private:
+
 	/**
 	 * @brief
 	 *
@@ -348,10 +351,6 @@ public:
 	 * @return
 	 */
 	double getRandom(unsigned seed);
-
-	void unity_tests();
-
-private:
 
 	////////////////////////////////////////////////////////////////////////////
 	/// Members

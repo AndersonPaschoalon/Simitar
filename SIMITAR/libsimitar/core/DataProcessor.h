@@ -53,8 +53,6 @@ namespace core
 using db::DatabaseInterface;
 using db::TraceDbManager;
 
-
-
 class DataProcessor
 {
 public:
@@ -74,17 +72,6 @@ public:
 	 */
 	DataProcessor(time_scale timeScale, time_sec minOnTime,
 			time_sec sessionCutTime, uint minNumberOfPackets, const std::string& criterion);
-
-	/**
-	 * @brief
-	 *
-	 * @param timeScale
-	 * @param minOnTime
-	 * @param sessionCutTime
-	 * @param criterion
-	 */
-	void getConfiguration(time_scale timeScale, std::string& timeScaleStr, time_sec& minOnTime,
-			time_sec& sessionCutTime, std::string& criterion);
 
 	/**
 	 * Destructor. Clean any allocated memory
@@ -130,7 +117,6 @@ public:
 	int calculate_v2(const std::string& experimentName,
 			TraceDbManager* dbManager, NetworkTrace* netTrace);
 
-
 	/**
 	 * Run regression tests for the methods of this class
 	 */
@@ -139,15 +125,26 @@ public:
 private:
 
 	/**
-	 * Fits the stochastic models of the flows.
+	 * @brief
+	 *
+	 * @param timeScale
+	 * @param minOnTime
+	 * @param sessionCutTime
+	 * @param criterion
 	 */
-	statistics::ModelFitter m_fitter;
+	void getConfiguration(time_scale timeScale, std::string& timeScaleStr, time_sec& minOnTime,
+			time_sec& sessionCutTime, std::string& criterion);
 
 	/**
 	 * Information Criterion used in the DataProcessor. May be AIC
 	 * (string "aic") or BIC (string "bic"). The default value is "aic".
 	 */
 	std::string informationCriterionParam = "aic";
+
+	/**
+	 * Fits the stochastic models of the flows.
+	 */
+	statistics::ModelFitter m_fitter;
 
 	/**
 	 * Minimum value possible on Session On/Off times
@@ -267,7 +264,6 @@ private:
 	 * @param interArrivalTimes
 	 */
 	void setSessionOnOffTimes(list<time_sec>& interArrivalTimes);
-
 
 	void save_data_on_file(const std::string& fileName, const mat& vet1,
 			const mat& vet2);

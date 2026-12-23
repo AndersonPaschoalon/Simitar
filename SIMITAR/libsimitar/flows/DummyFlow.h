@@ -56,11 +56,11 @@ public:
 			const uint& npackets, const uint& nbytes,
 			const std::string& netInterface);
 
-	void flowStart(const std::string& netInterface);
-
 	std::thread flowThread(const std::string& netInterface);
 
 private:
+
+	void flowStart(const std::string& netInterface);
 
 	/**
 	 *

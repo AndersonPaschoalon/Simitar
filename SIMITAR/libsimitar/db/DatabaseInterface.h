@@ -63,62 +63,6 @@ public:
 	virtual ~DatabaseInterface();
 
 	/**
-	 * Returns a short information about the class
-	 */
-	string toString();
-
-	// TODO Metodos para o *Sniffer*
-	//--------------------------------------------------------------------------
-	//      eu acho que não faz sentido fazer um metodo para armazenar cada
-	//      pacote. Isso pode acrecentar muito overhead. O ideal é criar um
-	//      metodo que realiza a captura dos pacotes direto, em um loop for
-	//      no Sniffer. Nesse caso, me parece a melhor solução, criar uma
-	//      classe derivada desta,  e criar os seguintes metodos:
-	//      // cria uma nova tabela de trace
-	//      > int newTraceTable(string* traceName, string* comentary);
-	//      > int capturePcap(string* traceName, string* pcapName);
-	//      > int captureInterface(string* traceName, string* interfaceName);
-	//--------------------------------------------------------------------------
-	//		também acho que não faz sentido implementar demais metodos do
-	//		Sniffer. A classe base será somente de leitura e seleção de dados
-	//		baseados no "label". metodos de captura e especializados, como
-	//		getPlotData(), irei implementar na classe derivada.
-	//		> string getPacketData(int experimentId, int lastPacketID);
-	//		> int setFlowData(int flowId, int packetID);
-	//		> FILE getPlotData(int experiment);
-	//		[????]int getFlowNumber();
-	//Double
-	/**
-	 * Retrieve data of a specified experiment. The data is specified by the
-	 * column name "label".
-	 * @param experimentName the experiment name, used to access the column.
-	 * @param label the column name.
-	 * @param value the retrieved value. This method returns the value of a
-	 * single row.
-	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
-	 */
-	int getTraceData(const string experimentName, const string label,
-			string* value);
-
-	/**
-	 * Retrieve data of a specified experiment. The data is specified by the
-	 * column name "label".
-	 * @param experimentName the experiment name, used to access the column.
-	 * @param label the column name.
-	 * @param value the retrieved value.
-	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
-	 */
-	int getTraceData(const string experimentName, const string label,
-			int* value);
-
-	/**
-	 * Retrieve a list of all trace names stored in the database.
-	 * @param traceNames_list reference to the traces stored in the database
-	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
-	 */
-	int getTraceList(list<string>& traceNames_list);
-
-	/**
 	 * Retrieve the number of flows stored in the database.
 	 * @param nflows reference to the traces stored in the database
 	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
@@ -174,6 +118,63 @@ public:
 			list<string>& value_list);
 
 private:
+
+	/**
+	 * Returns a short information about the class
+	 */
+	string toString();
+
+	// TODO Metodos para o *Sniffer*
+	//--------------------------------------------------------------------------
+	//      eu acho que não faz sentido fazer um metodo para armazenar cada
+	//      pacote. Isso pode acrecentar muito overhead. O ideal é criar um
+	//      metodo que realiza a captura dos pacotes direto, em um loop for
+	//      no Sniffer. Nesse caso, me parece a melhor solução, criar uma
+	//      classe derivada desta,  e criar os seguintes metodos:
+	//      // cria uma nova tabela de trace
+	//      > int newTraceTable(string* traceName, string* comentary);
+	//      > int capturePcap(string* traceName, string* pcapName);
+	//      > int captureInterface(string* traceName, string* interfaceName);
+	//--------------------------------------------------------------------------
+	//		também acho que não faz sentido implementar demais metodos do
+	//		Sniffer. A classe base será somente de leitura e seleção de dados
+	//		baseados no "label". metodos de captura e especializados, como
+	//		getPlotData(), irei implementar na classe derivada.
+	//		> string getPacketData(int experimentId, int lastPacketID);
+	//		> int setFlowData(int flowId, int packetID);
+	//		> FILE getPlotData(int experiment);
+	//		[????]int getFlowNumber();
+	//Double
+	/**
+	 * Retrieve data of a specified experiment. The data is specified by the
+	 * column name "label".
+	 * @param experimentName the experiment name, used to access the column.
+	 * @param label the column name.
+	 * @param value the retrieved value. This method returns the value of a
+	 * single row.
+	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
+	 */
+	int getTraceData(const string experimentName, const string label,
+			string* value);
+
+	/**
+	 * Retrieve data of a specified experiment. The data is specified by the
+	 * column name "label".
+	 * @param experimentName the experiment name, used to access the column.
+	 * @param label the column name.
+	 * @param value the retrieved value.
+	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
+	 */
+	int getTraceData(const string experimentName, const string label,
+			int* value);
+
+	/**
+	 * Retrieve a list of all trace names stored in the database.
+	 * @param traceNames_list reference to the traces stored in the database
+	 * @return returns 0 if it was executed properly, and returns 1 otherwise.
+	 */
+	int getTraceList(list<string>& traceNames_list);
+
 	/**
 	 * Name of Trace Table. It store information about all analyzed captures
 	 */

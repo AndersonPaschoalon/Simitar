@@ -24,11 +24,6 @@ public:
 	typedef std::chrono::steady_clock clock;
 	typedef clock::time_point time_point;
 
-	/**
-	 * Default length of the busy-waiting stretch at the end of a wait.
-	 */
-	static const std::chrono::microseconds DEFAULT_SPIN;
-
 	static time_point now();
 
 	/**
@@ -56,6 +51,14 @@ public:
 	 * Convert a duration to seconds (double).
 	 */
 	static double toSeconds(clock::duration d);
+
+private:
+
+	/**
+	 * Default length of the busy-waiting stretch at the end of a wait.
+	 */
+	static const std::chrono::microseconds DEFAULT_SPIN;
+
 };
 
 } // namespace utils

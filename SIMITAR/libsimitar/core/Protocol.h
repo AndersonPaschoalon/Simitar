@@ -117,13 +117,14 @@ public:
 	protocol get();
 	void get(char* vetc) const;
 
-	void print();
-
 	string str();
 
 	void regression_tests();
 
 private:
+
+	void print();
+
 	protocol m_prot;
 
 	void protocol2cstr(const protocol& proto, char* cstr_proto) const;

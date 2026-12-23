@@ -41,9 +41,7 @@ WHERE traceName="arboc";
 -- query para pegar o protocolo de rede to trace "arboc" do flow 1
 SELECT 	protocolNetwork FROM Flows INNER JOIN Traces ON Traces.traceID=Flows.traceID WHERE traceName="arboc" AND flowID=1;
 
-
  */
-
 
 class TraceDbManager
 {
@@ -59,34 +57,6 @@ public:
 	 * Destructor.
 	 */
 	virtual ~TraceDbManager();
-
-	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
-	 */
-	std::string getTraceData(std::string traceName, std::string field,
-			std::string& data);
-
-	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
-	 */
-	int getTraceData(std::string traceName, std::string field, int& data);
-
-	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
-	 */
-	uint getTraceData(std::string traceName, std::string field, uint& data);
 
 	/**
 	 *
@@ -174,6 +144,34 @@ public:
 			std::string field, std::list<std::string>& dataList);
 private:
 
+	/**
+	 *
+	 * @param traceName
+	 * @param field
+	 * @param data
+	 * @return
+	 */
+	std::string getTraceData(std::string traceName, std::string field,
+			std::string& data);
+
+	/**
+	 *
+	 * @param traceName
+	 * @param field
+	 * @param data
+	 * @return
+	 */
+	int getTraceData(std::string traceName, std::string field, int& data);
+
+	/**
+	 *
+	 * @param traceName
+	 * @param field
+	 * @param data
+	 * @return
+	 */
+	uint getTraceData(std::string traceName, std::string field, uint& data);
+
 	// members
 
 	DatabaseSqlite3 m_db;
@@ -184,10 +182,7 @@ private:
 	// private methods
 	int check_if_trace_exists_or_not_empty(std::string traceName);
 
-
 };
-
-
 
 } // namespace db
 } // namespace simitar

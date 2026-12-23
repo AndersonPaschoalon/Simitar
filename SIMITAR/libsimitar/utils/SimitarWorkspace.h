@@ -45,27 +45,9 @@ public:
 	 *
 	 * @return
 	 */
-	std::string dir_workspace();
-
-	/**
-	 *
-	 * @return
-	 */
-	std::string dir_test();
-
-	/**
-	 *
-	 * @return
-	 */
 	std::string dir_xml();
 
 	std::string database_version();
-
-	/**
-	 *
-	 * @return
-	 */
-	std::string database_v1();
 
 	/**
 	 *
@@ -95,12 +77,6 @@ public:
 	 *
 	 * @return
 	 */
-	std::string test_ctd_xml_copy();
-
-	/**
-	 *
-	 * @return
-	 */
 	std::string test_ctd_xml_copy2();
 
 	/**
@@ -108,12 +84,6 @@ public:
 	 * @return
 	 */
 	std::string test_exponential_times();
-
-	/**
-	 *
-	 * @return
-	 */
-	std::string test_uniform_times();
 
 	/**
 	 *
@@ -137,6 +107,36 @@ public:
 	void test_();
 
 private:
+
+	/**
+	 *
+	 * @return
+	 */
+	std::string dir_workspace();
+
+	/**
+	 *
+	 * @return
+	 */
+	std::string dir_test();
+
+	/**
+	 *
+	 * @return
+	 */
+	std::string database_v1();
+
+	/**
+	 *
+	 * @return
+	 */
+	std::string test_ctd_xml_copy();
+
+	/**
+	 *
+	 * @return
+	 */
+	std::string test_uniform_times();
 
 	std::string _dir_workspace;
 	std::string _dir_test;

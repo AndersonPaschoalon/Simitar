@@ -73,27 +73,6 @@ public:
 	//string queries///////////////////////////////////////////////////////////
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
-	 */
-	int get(std::string table, std::string thecolumn,
-			std::list<std::string>& out_values);
-
-	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
-	 */
-	int get_where(std::string table, std::string thecolumn,
-			std::string where_constraint, std::list<std::string>& out_values);
-
-	/**
 	 * To join only two tables, just use "" as joinTable2.
 	 *
 	 * @param column
@@ -133,27 +112,6 @@ public:
 	//double queries///////////////////////////////////////////////////////////
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
-	 */
-	int get(std::string table, std::string thecolumn,
-			std::list<double>& out_values);
-
-	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
-	 */
-	int get_where(std::string table, std::string thecolumn,
-			std::string where_constraint, std::list<double>& out_values);
-
-	/**
 	 * To join only two tables, just use "" as joinTable2.
 	 *
 	 * @param column
@@ -191,27 +149,6 @@ public:
 			double& value);
 
 	//int queries//////////////////////////////////////////////////////////////
-
-	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
-	 */
-	int get(std::string table, std::string thecolumn,
-			std::list<int>& out_values);
-
-	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
-	 */
-	int get_where(std::string table, std::string thecolumn,
-			std::string where_constraint, std::list<int>& out_values);
 
 	/**
 	 * Put "" on joinTable fields that are not going to be used.
@@ -254,27 +191,6 @@ public:
 	//uint/////////////////////////////////////////////////////////////////////
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
-	 */
-	int get(std::string table, std::string thecolumn,
-			std::list<uint>& out_values);
-
-	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
-	 */
-	int get_where(std::string table, std::string thecolumn,
-			std::string where_constraint, std::list<uint>& out_values);
-
-	/**
 	 * Put "" on joinTable fields that are not going to be used.
 	 * If no joinTable is filed, it workas as the get_where() method.
 	 *
@@ -312,6 +228,92 @@ public:
 			std::string table2_constaint, std::string where_constraint,
 			uint& value);
 
+private:
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param out_values
+	 * @return
+	 */
+	int get(std::string table, std::string thecolumn,
+			std::list<std::string>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param where_constraint
+	 * @param out_values
+	 * @return
+	 */
+	int get_where(std::string table, std::string thecolumn,
+			std::string where_constraint, std::list<std::string>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param out_values
+	 * @return
+	 */
+	int get(std::string table, std::string thecolumn,
+			std::list<double>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param where_constraint
+	 * @param out_values
+	 * @return
+	 */
+	int get_where(std::string table, std::string thecolumn,
+			std::string where_constraint, std::list<double>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param out_values
+	 * @return
+	 */
+	int get(std::string table, std::string thecolumn,
+			std::list<int>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param where_constraint
+	 * @param out_values
+	 * @return
+	 */
+	int get_where(std::string table, std::string thecolumn,
+			std::string where_constraint, std::list<int>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param out_values
+	 * @return
+	 */
+	int get(std::string table, std::string thecolumn,
+			std::list<uint>& out_values);
+
+	/**
+	 *
+	 * @param table
+	 * @param thecolumn
+	 * @param where_constraint
+	 * @param out_values
+	 * @return
+	 */
+	int get_where(std::string table, std::string thecolumn,
+			std::string where_constraint, std::list<uint>& out_values);
+
 	//query////////////////////////////////////////////////////////////////////
 	/**
 	 *
@@ -320,8 +322,6 @@ public:
 	 * @return
 	 */
 	int query(std::string sql_query, std::list<std::string>& out_values);
-
-private:
 
 	// members
 
