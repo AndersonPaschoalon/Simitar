@@ -160,6 +160,11 @@ A limitação vira um trade-off explícito, escolhido por quem gera o tráfego.
   em 5 min (um sorteio da cauda pode durar horas): o Pareto parou após 6 pacotes, o Weibull mandou 52 em 70 s.
 A regra intermediária ficou em um card próprio ("Critério de término intermediário").
 
+**Revisão (2026-12-23):** boa parte dessa perda era artefato de um defeito. As 4 regressões pareavam as amostras em
+ordem temporal com a CDF ordenada (card "Novos candidatos"); as Weibull de forma ~0,1, inclusive a 0,12 do teste de
+4 fluxos, vinham daí. Com as amostras ordenadas, o `lgw10s` vai de 82,9% para 92,0% dos pacotes; com os candidatos
+novos, para 95,1% (96,5% com `compromise` k = 2). O que sobra está em `pareto-ml` e `weibull-wls`.
+
 #### ✅🎬🧮 Ajuste da Cauchy diverge (teste All fitting)
 
 Falha do teste de unidade "All fitting": o ajuste da Cauchy por gradiente descendente diverge nos dados do teste
@@ -202,14 +207,40 @@ quaisquer que façam sentido; eles competem no AIC/BIC. Não regenerar os XML j�
 
 **Concluído (2026-12-23), `dev/v0.5`:**
 - `linearRegression()` em forma fechada (sem passo, sem iterações, sem divergência; reporta reta indefinida) e
-  `linearizedFitting(LinearizedModel, ...)`; cada modelo é só {família, h, g, θ → parâmetros, defaults}.
+  `linearizedFitting(LinearizedModel, ...)`; cada modelo é só {família, h, g, g', θ → parâmetros, defaults}.
   Gradiente, função de custo e feature matrix removidos.
 - Valores esperados do "All fitting" atualizados para as retas exatas, conferidos com `numpy.polyfit` (10 dígitos).
-- Efeito no `lgw10s`: muda o modelo selecionado de 1 dos 108 fluxos (`pareto-ml` → `weibull`); análise em 204 s
-  (era 330 s).
-- **Achado:** a reta de mínimos quadrados não é o ótimo da verossimilhança. O gradiente parado cedo (partindo de θ = 0)
-  funcionava como regularização involuntária: por fluxo, o AIC da reta exata é melhor em 137 casos e pior em 87 (na
-  Cauchy, melhor em 51 de 53). Registrado no relatório, seção 3.4.
+- Análise do `lgw10s` em 204 s (era 330 s).
+- **Achado:** a reta de mínimos quadrados não é o ótimo da verossimilhança. Com as amostras ordenadas, o gradiente
+  parado cedo dá AIC melhor em 224 de 431 comparações (Pareto: 96 de 108), uma regularização involuntária. Os números
+  anteriores (137 × 87, seleção mudando em 1 de 108) foram medidos com o defeito de ordenação e foram descartados.
+  A correção veio nos mínimos quadrados ponderados (card "Novos candidatos").
+
+#### ✅🎬📐 Novos candidatos: mínimos quadrados ponderados, lognormal e gama
+
+Ideia do usuário (2026-12-23), a partir da "regularização involuntária" do gradiente: regularizar? Proposta aceita:
+não uma regularização com hiperparâmetro (ridge puxa para zero, o que não significa nada numa reta linearizada), mas
+corrigir a causa, com técnicas padrão da análise de Weibull, sem hiperparâmetro. E, já que o custo do gradiente saiu,
+acrescentar modelos recorrentes na literatura: lognormal (usado pelo OpenLiTGen) e gama. Chi-quadrado não: é a gama
+com escala fixa em 2, e o ajuste dependeria da unidade de tempo.
+
+**Concluído (2026-12-23), `dev/v0.5`:**
+- **Defeito encontrado:** desde 2017 o C++ passava as amostras em ordem temporal para as 4 regressões, enquanto a CDF
+  empírica é ordenada (o protótipo em Octave ordenava; os testes também, por isso não pegaram). Corrigido.
+- **Mínimos quadrados ponderados** como candidatos novos (`weibull-wls`, `exponential-wls`, `pareto-wls`,
+  `cauchy-wls`): posições de Bernard (i − 0,3)/(n + 0,4) e pesos 1/(g'(F)² F(1 − F)) (método delta).
+- **`lognormal`** e **`gamma`** por máxima verossimilhança (gama: chute de Minka + Newton; digama/trigama
+  implementadas).
+- Teste unitário novo: os 6 ajustes batem com `numpy.polyfit` ponderado e `scipy.stats` (10⁻⁶ relativo). 33/33.
+- **Refatoração pedida pelo usuário (cadeias de if):** `core/StochasticModels.h`, com `DistributionFamily`
+  (Strategy: densidade + sorteio) e um registro de uma linha por modelo, usados por `StochasticModelFit`,
+  `StochasticSampler`, `logLikehood` e `DitgFlow` (tabela de opções). Os sorteios com a mesma seed são idênticos
+  bit a bit (26000 sorteios de 13 modelos).
+- **Resultados no `lgw10s`:** `cauchy-wls` vence `cauchy` em 108/108 fluxos, `pareto-wls` vence `pareto-lr` em
+  103, `lognormal` vence `pareto-ml` em 97. Seleção: lognormal 46, cauchy-wls 31, gamma 11, pareto-ml 10, weibull 5,
+  weibull-wls 4, normal 1. Pacotes enviados (seed 7): 82,9% (antes) → 92,0% (ordenação) → 95,1% (candidatos novos)
+  → 96,5% (`compromise` k = 2). Análise: 222 s.
+- Relatório técnico (3.3, 3.4, 4.3) e release notes atualizados.
 
 ---
 
