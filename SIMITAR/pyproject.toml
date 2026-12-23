@@ -3,7 +3,9 @@ name = "simitar"
 version = "0.5.0"
 description = "SIMITAR sniffer: reads a pcap file or a live capture into the SQLite trace database used by the trace-analyzer."
 readme = "README.md"
-requires-python = ">=3.10"
+# pyshark 0.6, the latest release, uses asyncio interfaces removed in
+# Python 3.14
+requires-python = ">=3.10,<3.14"
 dependencies = [
     "fnvhash>=0.1",
     "numpy>=1.24",

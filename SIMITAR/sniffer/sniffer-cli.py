@@ -89,9 +89,10 @@ if __name__ == '__main__':
     parser_list.set_defaults(func=subcommand_list)
 
     # parse the args and call whatever function was selected
-    try:
-        args = parser.parse_args()
-        args.func(args)
-    except:
+    # without a subcommand, show the help; errors of the subcommands are
+    # not caught, so that they are reported with a nonzero exit status
+    args = parser.parse_args()
+    if not hasattr(args, 'func'):
         parser.print_help()
-        sys.exit(0)
+        sys.exit(1)
+    args.func(args)

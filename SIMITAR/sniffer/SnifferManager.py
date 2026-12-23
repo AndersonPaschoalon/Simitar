@@ -3,6 +3,7 @@ from EasySqlite import Database
 from termcolor import colored
 import time
 import logging
+import os
 
 
 class SnifferManager:
@@ -15,6 +16,9 @@ class SnifferManager:
         if trace_type != 'live' and trace_type != 'pcap':
             print(colored("Error: Invalid trace type argument: " + trace_type, 'red'))
             exit()
+        if trace_type == 'pcap' and not os.path.isfile(target_name):
+            print(colored("Error: pcap file not found: " + target_name, 'red'))
+            exit(1)
         # Create Database if not exists ################################################################################
         db = Database(database_name)
         db.query("""
@@ -78,7 +82,19 @@ class SnifferManager:
             0]
         theSniffer = Sniffer(captureMethod=trace_type, captureTarget=target_name, liveTimeout=live_timeout,
                              traceID=trace_id, logfile_path=logfile_path)
-        theSniffer.start(verbose=verbose)
+        # a trace without packets would stop the trace-analyzer: when the
+        # capture fails or is empty, the trace is removed
+        try:
+            theSniffer.start(verbose=verbose)
+        except BaseException:
+            db.delete(table='Traces', where='traceID=' + str(trace_id))
+            db.close()
+            raise
+        if len(theSniffer.listPacketsProperties()) == 0:
+            db.delete(table='Traces', where='traceID=' + str(trace_id))
+            db.close()
+            print(colored("Error: no packet was captured; the trace was not saved.", 'red'))
+            exit(1)
         # Save on database #############################################################################################
         db.write(table='Flows', columns=theSniffer.flows_properties_names(), data=theSniffer.listFlowsProperties())
         db.write(table='Packets', columns=theSniffer.packets_properties_names(),
