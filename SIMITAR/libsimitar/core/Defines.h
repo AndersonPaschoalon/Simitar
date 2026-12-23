@@ -29,17 +29,25 @@ typedef enum
 } time_scale;
 
 /**
- * What ends an ON period of a flow whose generator draws from the models:
- * - termination_timeout: the window (the captured ON time, extended by the
- *   generator's own delays) ends it, even if fewer packets than captured
- *   were sent;
- * - termination_packet_count: the captured number of packets ends it; the
- *   window is extended as long as needed to send them.
+ * What ends an ON period of a flow whose generator draws from the models,
+ * when the drawn inter-departure times do not fit in its captured duration.
+ * Each criterion is a limit k on the extension of the window: the period
+ * may last up to k times its captured ON time (plus the generator's own
+ * delays), and ends when its captured number of packets is sent or when
+ * the next packet would fall beyond the limit.
+ * - termination_timeout: k = 1, the captured ON time;
+ * - termination_compromise: a finite k > 1 (2 by default);
+ * - termination_packet_count: k = infinity, every packet is sent.
  */
 typedef enum
 {
-	termination_timeout, termination_packet_count
+	termination_timeout, termination_compromise, termination_packet_count
 } flow_termination;
+
+/**
+ * Default window extension limit k of termination_compromise.
+ */
+#define DEFAULT_MAX_WINDOW_EXTENSION 2.0
 
 
 /**

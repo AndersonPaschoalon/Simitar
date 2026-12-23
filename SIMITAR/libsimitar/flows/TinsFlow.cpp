@@ -139,8 +139,9 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 	}
 
 	const double scale = timeScaleFactor();
-	const bool untilPacketCount =
-			(getTerminationCriterion() == termination_packet_count);
+	// limit k on the extension of the window (see flow_termination)
+	const double maxExtension = getMaxWindowExtension();
+	const bool unbounded = std::isinf(maxExtension);
 	const StochasticModelFit idtModel = getInterDepertureTimeModel(0);
 	const long nMode1 = getNpacketsMode1();
 	const long nMode2 = getNpacketsMode2();
@@ -185,6 +186,14 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 		PreciseTimer::time_point next = PreciseTimer::now();
 		windowEnd = next + PreciseTimer::toDuration(onTime / scale)
 				+ WINDOW_TOLERANCE;
+		// the window may grow up to k times the ON time (unless unbounded)
+		PreciseTimer::time_point windowLimit = next
+				+ PreciseTimer::toDuration(maxExtension * onTime / scale)
+				+ WINDOW_TOLERANCE;
+		if (!unbounded && windowLimit < windowEnd)
+		{
+			windowLimit = windowEnd;
+		}
 		for (;;)
 		{
 			// draw the size before waiting: the drawing time overlaps the wait
@@ -201,8 +210,9 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 			PreciseTimer::time_point now = PreciseTimer::now();
 			if (now > next)
 			{
-				// late: shift the timeline and the window by the delay
+				// late: shift the timeline, the window and its limit by the delay
 				windowEnd += now - next;
+				windowLimit += now - next;
 				next = now;
 			}
 			sender.send(*pkt, iface);
@@ -217,11 +227,12 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 			double idt = m_sampler.sample(idtModel) / scale;
 			if (idt > PreciseTimer::toSeconds(windowEnd - next))
 			{
-				if (!untilPacketCount)
+				if (!unbounded
+						&& idt > PreciseTimer::toSeconds(windowLimit - next))
 				{
-					break; // timeout: the packets left are not sent
+					break; // beyond the limit: the packets left are not sent
 				}
-				// packet-count: the window grows to hold the next packet
+				// within the limit: the window grows to hold the next packet
 				windowEnd = next + PreciseTimer::toDuration(idt);
 			}
 			next += PreciseTimer::toDuration(idt);

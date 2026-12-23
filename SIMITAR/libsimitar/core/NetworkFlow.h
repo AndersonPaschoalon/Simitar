@@ -114,9 +114,19 @@ public:
 	/**
 	 * What ends an ON period (see flow_termination); used by the generators
 	 * that draw from the stochastic models (e.g. TinsFlow).
+	 * @param criterion the termination criterion
+	 * @param maxExtension the limit k of termination_compromise (>= 1);
+	 * ignored by the other criteria, whose k is 1 or infinity
 	 */
 	flow_termination getTerminationCriterion() const;
-	void setTerminationCriterion(flow_termination criterion);
+	void setTerminationCriterion(flow_termination criterion,
+			double maxExtension = DEFAULT_MAX_WINDOW_EXTENSION);
+
+	/**
+	 * @return the window extension limit k of the termination criterion:
+	 * 1 (timeout), the given k (compromise), or infinity (packet-count)
+	 */
+	double getMaxWindowExtension() const;
 
 	protocol getLinkProtocol() const;
 	void setLinkProtocol(protocol linkProtocol);
@@ -291,6 +301,7 @@ private:
 	time_sec flow_start_delay;
 	std::uint64_t flow_random_seed;
 	flow_termination flow_termination_criterion;
+	double flow_max_window_extension;
 	uint flow_ds_byte;
 	unsigned long int number_of_packets;
 	unsigned long int number_of_kbytes;

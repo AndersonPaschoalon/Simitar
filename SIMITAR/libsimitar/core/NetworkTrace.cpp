@@ -682,11 +682,12 @@ void NetworkTrace::setRandomSeed(std::uint64_t seed)
 	}
 }
 
-void NetworkTrace::setTerminationCriterion(flow_termination criterion)
+void NetworkTrace::setTerminationCriterion(flow_termination criterion,
+		double maxExtension)
 {
 	for (size_t i = 0; i < networkFlow.size(); i++)
 	{
-		networkFlow[i]->setTerminationCriterion(criterion);
+		networkFlow[i]->setTerminationCriterion(criterion, maxExtension);
 	}
 }
 

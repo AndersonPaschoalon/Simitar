@@ -94,11 +94,15 @@ int main(int argc, char** argv)
 				false, "", "unsigned integer");
 		TCLAP::ValueArg<std::string> termination_arg("c",
 				"flow-termination-criteria",
-				"What ends each ON period of a flow (libtins). `timeout`: the captured ON time ends it, extended only by the generator's own delays; the packets whose drawn inter-departure times do not fit are not sent. `packet-count`: the captured number of packets ends it; the ON time is extended as long as needed to send them all. Default: timeout.",
-				false, "timeout", "timeout|packet-count");
+				"What ends each ON period of a flow (libtins) when the drawn inter-departure times do not fit in its captured ON time. Each criterion limits how far the ON time may be extended: `timeout` keeps the captured ON time (extended only by the generator's own delays) and drops the packets that do not fit; `compromise` extends it up to --max-window-extension times; `packet-count` extends it as long as needed to send every captured packet, which may take hours with heavy-tailed models. Default: timeout.",
+				false, "timeout", "timeout|compromise|packet-count");
+		TCLAP::ValueArg<double> extension_arg("k", "max-window-extension",
+				"With --flow-termination-criteria compromise: an ON period may last up to k times its captured ON time (k >= 1). Default: 2.",
+				false, DEFAULT_MAX_WINDOW_EXTENSION, "k");
 		cmd.add(eth_arg);
 		cmd.add(seed_arg);
 		cmd.add(termination_arg);
+		cmd.add(extension_arg);
 
 		cmd.parse(argc, argv);
 
@@ -132,18 +136,35 @@ int main(int argc, char** argv)
 
 		std::string termination = termination_arg.getValue();
 		if (!cli_check_val(termination,
-		{ "timeout", "packet-count" }))
+		{ "timeout", "compromise", "packet-count" }))
 		{
 			cli_error_messege(termination, "flow-termination-criteria",
-					"timeout, packet-count");
+					"timeout, compromise, packet-count");
 			exit(ERROR_INVALID_ASSIGNMENT);
+		}
+		double maxExtension = extension_arg.getValue();
+		if (!(maxExtension >= 1.0))
+		{
+			cli_error_messege(std::to_string(maxExtension),
+					"max-window-extension", "a number >= 1");
+			exit(ERROR_INVALID_ASSIGNMENT);
+		}
+		flow_termination criterion = termination_timeout;
+		if (termination == "compromise")
+		{
+			criterion = termination_compromise;
+		}
+		else if (termination == "packet-count")
+		{
+			criterion = termination_packet_count;
 		}
 
 		NetworkTrace traceCdt = NetworkTrace(input_xml, tool);
-		traceCdt.setTerminationCriterion(
-				(termination == "packet-count") ?
-						termination_packet_count : termination_timeout);
-		PLOG_INFO << "Flow termination criteria: " << termination;
+		traceCdt.setTerminationCriterion(criterion, maxExtension);
+		PLOG_INFO << "Flow termination criteria: " << termination
+							<< ((criterion == termination_compromise) ?
+									" (k = " + std::to_string(maxExtension) + ")" :
+									"");
 
 		std::uint64_t seed = 0;
 		if (seed_arg.getValue().empty())

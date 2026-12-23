@@ -178,9 +178,11 @@ public:
 
 	/**
 	 * Set what ends the ON periods of every flow (see flow_termination).
-	 * @param criterion termination_timeout or termination_packet_count
+	 * @param criterion the termination criterion
+	 * @param maxExtension the limit k of termination_compromise (>= 1)
 	 */
-	void setTerminationCriterion(flow_termination criterion);
+	void setTerminationCriterion(flow_termination criterion,
+			double maxExtension = DEFAULT_MAX_WINDOW_EXTENSION);
 
 
 	/**

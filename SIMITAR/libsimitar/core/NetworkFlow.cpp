@@ -5,6 +5,9 @@
  *      Author: apaschoalon
  */
 
+#include <algorithm>
+#include <limits>
+
 #include "core/NetworkFlow.h"
 #include "flows/DummyFlow.h"
 
@@ -28,6 +31,7 @@ NetworkFlow::NetworkFlow()
 	flow_start_delay = 0;
 	flow_random_seed = 0;
 	flow_termination_criterion = termination_timeout;
+	flow_max_window_extension = 1.0;
 	number_of_kbytes = 0;
 	number_of_packets = 0;
 
@@ -226,9 +230,26 @@ flow_termination NetworkFlow::getTerminationCriterion() const
 	return (flow_termination_criterion);
 }
 
-void NetworkFlow::setTerminationCriterion(flow_termination criterion)
+void NetworkFlow::setTerminationCriterion(flow_termination criterion,
+		double maxExtension)
 {
 	flow_termination_criterion = criterion;
+	switch (criterion)
+	{
+	case termination_packet_count:
+		flow_max_window_extension = std::numeric_limits<double>::infinity();
+		break;
+	case termination_compromise:
+		flow_max_window_extension = std::max(1.0, maxExtension);
+		break;
+	default:
+		flow_max_window_extension = 1.0;
+	}
+}
+
+double NetworkFlow::getMaxWindowExtension() const
+{
+	return (flow_max_window_extension);
 }
 
 double NetworkFlow::getFlowStartDelay() const
