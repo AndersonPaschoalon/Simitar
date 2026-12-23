@@ -19,6 +19,7 @@ NetworkFlow::NetworkFlow()
 	flow_ds_byte = 0;
 	flow_duration = 0;
 	flow_start_delay = 0;
+	flow_random_seed = 0;
 	number_of_kbytes = 0;
 	number_of_packets = 0;
 
@@ -200,6 +201,16 @@ double NetworkFlow::getFlowDuration() const
 void NetworkFlow::setFlowDuration(double flowDuration)
 {
 	flow_duration = flowDuration;
+}
+
+std::uint64_t NetworkFlow::getRandomSeed() const
+{
+	return (flow_random_seed);
+}
+
+void NetworkFlow::setRandomSeed(std::uint64_t seed)
+{
+	flow_random_seed = seed;
 }
 
 double NetworkFlow::getFlowStartDelay() const

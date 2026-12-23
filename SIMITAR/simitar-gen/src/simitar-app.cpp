@@ -1,6 +1,8 @@
 #include <iostream>
 #include <string>
 #include <algorithm>
+#include <cstdint>
+#include <random>
 #include <tclap/CmdLine.h>
 #include <PlogMacros.h>
 #include <NetworkTrace.h>
@@ -82,7 +84,11 @@ int main(int argc, char** argv)
 		cmd.add(in_arg);
 		cmd.add(dst_list_arg);
 		cmd.add(dst_server_arg);
+		TCLAP::ValueArg<std::string> seed_arg("s", "seed",
+				"Seed of the pseudo-random engines that draw inter-departure times and packet sizes (libtins). The same Compact Trace Descriptor and seed reproduce a generation. Default: a random seed, printed in the log.",
+				false, "", "unsigned integer");
 		cmd.add(eth_arg);
+		cmd.add(seed_arg);
 
 		cmd.parse(argc, argv);
 
@@ -115,6 +121,19 @@ int main(int argc, char** argv)
 		}
 
 		NetworkTrace traceCdt = NetworkTrace(input_xml, tool);
+
+		std::uint64_t seed = 0;
+		if (seed_arg.getValue().empty())
+		{
+			std::random_device rd;
+			seed = (std::uint64_t(rd()) << 32) | rd();
+		}
+		else
+		{
+			seed = std::stoull(seed_arg.getValue());
+		}
+		PLOG_INFO << "Random seed: " << seed;
+		traceCdt.setRandomSeed(seed);
 
 		// change IPs if --dst-list-ip or --dst-ip options are provided
 		if (flag_dst_list_file == true)

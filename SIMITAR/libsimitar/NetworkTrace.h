@@ -164,6 +164,13 @@ public:
 	 */
 	int exec(const std::string&  networkInterface);
 
+	/**
+	 * Derive one seed per flow from a base seed, so that a generation can be
+	 * reproduced (same Compact Trace Descriptor and same base seed).
+	 * @param seed base seed
+	 */
+	void setRandomSeed(std::uint64_t seed);
+
 
 	/**
 	 *

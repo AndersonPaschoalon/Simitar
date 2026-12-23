@@ -5,11 +5,23 @@
  *      Author: anderson
  */
 
-#include "TinsFlow.h"
+#include <algorithm>
+#include <cmath>
 
-TinsFlow::TinsFlow()
+#include "TinsFlow.h"
+#include "PreciseTimer.h"
+
+namespace
 {
-	// nothing to do
+// Largest Ethernet frame (without FCS), the upper bound of mode 2.
+const unsigned int MAX_FRAME_SIZE = 1514;
+// Tolerance added to the end of each ON window.
+const std::chrono::microseconds WINDOW_TOLERANCE(1000);
+}
+
+TinsFlow::TinsFlow() :
+		m_samplerSeeded(false)
+{
 }
 
 TinsFlow::~TinsFlow()
@@ -23,351 +35,201 @@ int TinsFlow::server(const std::string& netInterface)
 	return (0);
 }
 
+PDU* TinsFlow::buildPdu()
+{
+	if (getLinkProtocol() != PROTOCOL__ETHERNET)
+	{
+		return NULL;
+	}
+
+	const protocol net = getNetworkProtocol();
+	const protocol trans = getTransportProtocol();
+	const protocol app = getApplicationProtocol();
+	const std::string src = getNetworkSrcAddr();
+	const std::string dst = getNetworkDstAddr();
+	const uint16_t sport = static_cast<uint16_t>(getTransportSrcPort());
+	const uint16_t dport = static_cast<uint16_t>(getTransportDstPort());
+
+	EthernetII* pkt = new EthernetII();
+	PDU* last = pkt;
+	auto append = [&last](PDU* next)
+	{
+		last->inner_pdu(next);
+		last = next;
+	};
+
+	if (net == PROTOCOL__IPV4 || net == PROTOCOL__IPV6)
+	{
+		if (net == PROTOCOL__IPV4)
+		{
+			append(new IP(dst, src));
+		}
+		else
+		{
+			append(new IPv6(dst, src));
+		}
+
+		if (trans == PROTOCOL__TCP || trans == PROTOCOL__UDP)
+		{
+			if (trans == PROTOCOL__TCP)
+			{
+				append(new TCP(dport, sport));
+			}
+			else
+			{
+				append(new UDP(dport, sport));
+			}
+			if (app == PROTOCOL__DHCP)
+			{
+				append(new DHCP());
+			}
+			else if (app == PROTOCOL__DNS)
+			{
+				append(new DNS());
+			}
+		}
+		else if (trans == PROTOCOL__ICMP)
+		{
+			if (net == PROTOCOL__IPV4)
+			{
+				append(new ICMP());
+			}
+			else
+			{
+				append(new ICMPv6());
+			}
+		}
+	}
+
+	append(new RawPDU(std::string()));
+	return (pkt);
+}
+
+unsigned int TinsFlow::drawFrameSize(bool mode1)
+{
+	StochasticModelFit model =
+			mode1 ? getPacketSizeModelMode1(0) : getPacketSizeModelMode2(0);
+	double size = std::round(m_sampler.sample(model));
+	double low = mode1 ? 1.0 : double(PACKET_SIZE_MODE_CUT_VALUE + 1);
+	double high = mode1 ? double(PACKET_SIZE_MODE_CUT_VALUE) :
+							double(MAX_FRAME_SIZE);
+	return static_cast<unsigned int>(std::min(std::max(size, low), high));
+}
+
 void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 		const uint& npackets, const uint& nbytes,
 		const std::string& netInterface)
 {
-
-	uint npackets_mode1 = (uint) this->getNpacketsMode1();
-	uint npackets_mode2 = (uint) this->getNpacketsMode2();
-	uint packetSize_mode1 = (uint) this->getPacketSizeModelMode1(0).param1();
-	uint packetSize_mode2 = (uint) this->getPacketSizeModelMode2(0).param1();
-
-	PLOG_DEBUG << "[flowId:" << flowId << "] -> " << "onTime:" << onTime
-						<< " npackets:" << npackets << " netInterface:"
-						<< netInterface;
-	PLOG_DEBUG << "[flowId:" << flowId << "] -> " << "npackets_mode1"
-						<< npackets_mode1 << " npackets_mode2:"
-						<< npackets_mode2;
-
-	this->sendPackets(flowId, getLinkProtocol(), getNetworkProtocol(),
-			getTransportProtocol(), getApplicationProtocol(), getMacSrcAddr(),
-			getMacDstAddr(), getNetworkSrcAddr(), getNetworkDstAddr(),
-			getNetworkTtl(), getTransportSrcPort(), getTransportDstPort(),
-			npackets_mode1, packetSize_mode1, netInterface);
-	this->sendPackets(flowId, getLinkProtocol(), getNetworkProtocol(),
-			getTransportProtocol(), getApplicationProtocol(), getMacSrcAddr(),
-			getMacDstAddr(), getNetworkSrcAddr(), getNetworkDstAddr(),
-			getNetworkTtl(), getTransportSrcPort(), getTransportDstPort(),
-			npackets_mode2, packetSize_mode2, netInterface);
-}
-
-void TinsFlow::sendPackets(uint flowID, protocol etherProtocol,
-		protocol netProtocol, protocol transportProtocol, protocol application,
-		std::string etherSrc, std::string etherDst, std::string netSrc,
-		std::string netDst, uint ttlNumber, uint portSrc, uint portDst,
-		uint npackets, uint pktSize, std::string networkInterface)
-{
+	if (!m_samplerSeeded)
+	{
+		m_sampler.seed(getRandomSeed());
+		m_samplerSeeded = true;
+	}
 	if (npackets == 0)
+	{
 		return;
-
-	/// Packet crafter
-	PDU* flowPkt;
-	PacketSender::SocketType socket_type;
-
-	if (transportProtocol == PROTOCOL__TCP)
-	{
-		pktSize =
-				(pktSize < MAX_TCP_PACKET_SIZE) ? pktSize : MAX_TCP_PACKET_SIZE;
-	}
-	if (etherProtocol == PROTOCOL__ETHERNET)
-	{
-		if (netProtocol == PROTOCOL__IPV4)
-		{
-			if (transportProtocol == PROTOCOL__TCP)
-			{
-
-				if (application == PROTOCOL__DHCP)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/DHCP/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ TCP(portDst, portSrc) / DHCP()
-							/ RawPDU(std::string(pktSize, 'H'));
-
-				}
-				else if (application == PROTOCOL__DNS)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/DNS/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ TCP(portDst, portSrc) / DNS()
-							/ RawPDU(std::string(pktSize, 'D'));
-				}
-				else
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/NULL/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ TCP(portDst, portSrc)
-							/ RawPDU(std::string(pktSize, 'T'));
-				}
-				PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-									<< "PacketSender::IP_TCP_SOCKET";
-				socket_type = PacketSender::IP_TCP_SOCKET;
-
-			}
-			else if (transportProtocol == PROTOCOL__UDP)
-			{
-				if (application == PROTOCOL__DHCP)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/UDP(" << portDst
-										<< ", " << portSrc << ")/DHCP/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ UDP(portDst, portSrc) / DHCP()
-							/ RawPDU(std::string(pktSize, 'H'));
-				}
-				else if (application == PROTOCOL__DNS)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/UDP(" << portDst
-										<< ", " << portSrc << ")/DNS/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ UDP(portDst, portSrc) / DNS()
-							/ RawPDU(std::string(pktSize, 'D'));
-				}
-				else
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IP(" << netDst << ", "
-										<< netSrc << ")" << "/UDP(" << portDst
-										<< ", " << portSrc << ")/DNS/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IP(netDst, netSrc)
-							/ UDP(portDst, portSrc)
-							/ RawPDU(std::string(pktSize, 'U'));
-				}
-				PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-									<< "PacketSender::IP_UDP_SOCKET";
-				socket_type = PacketSender::IP_UDP_SOCKET;
-
-			}
-			else if (transportProtocol == PROTOCOL__ICMP)
-			{
-				PLOG_DEBUG << "[FlowId:" << flowID << "]: " << "EthernetII/IP("
-									<< netDst << ", " << netSrc << ")"
-									<< "/ICMP/DNS/payload:" << pktSize;
-				flowPkt = new EthernetII() / IP(netDst, netSrc) / ICMP()
-						/ RawPDU(std::string(pktSize, 'I'));
-				PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-									<< "PacketSender::ICMP_SOCKET";
-				socket_type = PacketSender::ICMP_SOCKET;
-			}
-		}
-		else if (netProtocol == PROTOCOL__IPV6)
-		{
-			if (transportProtocol == PROTOCOL__TCP)
-			{
-				if (application == PROTOCOL__DHCP)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/DHCP/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ TCP(portDst, portSrc) / DHCP()
-							/ RawPDU(std::string(pktSize, 'H'));
-				}
-				else if (application == PROTOCOL__DNS)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/DNS/payload:"
-										<< pktSize;
-
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ TCP(portDst, portSrc) / DNS()
-							/ RawPDU(std::string(pktSize, 'D'));
-				}
-				else
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/TCP(" << portDst
-										<< ", " << portSrc << ")/NULL/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ TCP(portDst, portSrc)
-							/ RawPDU(std::string(pktSize, 'T'));
-				}
-			}
-			else if (transportProtocol == PROTOCOL__UDP)
-			{
-				if (application == PROTOCOL__DHCP)
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/UDP(" << portDst
-										<< ", " << portSrc << ")/DHCP/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ UDP(portDst, portSrc) / DHCP()
-							/ RawPDU(std::string(pktSize, 'h'));
-				}
-				else if (application == PROTOCOL__DNS)
-				{
-
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/UDP(" << portDst
-										<< ", " << portSrc << ")/DNS/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ UDP(portDst, portSrc) / DNS()
-							/ RawPDU(std::string(pktSize, 'd'));
-				}
-				else
-				{
-					PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-										<< "EthernetII/IPv6(" << netDst << ", "
-										<< netSrc << ")" << "/NULL(" << portDst
-										<< ", " << portSrc << ")/DHCP/payload:"
-										<< pktSize;
-					flowPkt = new EthernetII() / IPv6(netDst, netSrc)
-							/ UDP(portDst, portSrc)
-							/ RawPDU(std::string(pktSize, 'u'));
-				}
-			}
-			else if (transportProtocol == PROTOCOL__ICMP)
-			{
-				PLOG_DEBUG << "[FlowId:" << flowID << "]: " << "EthernetII/IP("
-									<< netDst << ", " << netSrc << ")"
-									<< "/ICMP/payload:" << pktSize;
-				flowPkt = new EthernetII() / IPv6(netDst, netSrc) / ICMPv6()
-						/ RawPDU(std::string(pktSize, 'i'));
-			}
-			PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-								<< "PacketSender::IPV6_SOCKET";
-			socket_type = PacketSender::IPV6_SOCKET;
-
-		}
-		else if (etherProtocol == PROTOCOL__ARP)
-		{
-			PLOG_DEBUG << "[FlowId:" << flowID << "]: " << "EthernetII/ARP";
-			//flowPkt = new ARP() / RawPDU(std::string(pktSize, 'a'));
-			flowPkt = new EthernetII() / ARP();
-			PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-								<< "PacketSender::ARP_SOCKET";
-			socket_type = PacketSender::ARP_SOCKET;
-
-		}
-		else
-		{
-			PLOG_DEBUG << "[FlowId:" << flowID << "]: " << "EthernetII/payload:"
-								<< pktSize;
-			flowPkt = new EthernetII() / RawPDU(std::string(pktSize, 'x'));
-			PLOG_DEBUG << "[FlowId:" << flowID << "]: "
-								<< "PacketSender::ETHER_SOCKET";
-			socket_type = PacketSender::ETHER_SOCKET;
-		}
 	}
 
-	/// Packet sender
-	PacketSender sender;
-	NetworkInterface iface(networkInterface);
+	const double scale = timeScaleFactor();
+	const StochasticModelFit idtModel = getInterDepertureTimeModel(0);
+	const long nMode1 = getNpacketsMode1();
+	const long nMode2 = getNpacketsMode2();
+	const double pMode1 =
+			(nMode1 + nMode2 > 0) ? double(nMode1) / double(nMode1 + nMode2) :
+									1.0;
 
+	PDU* pkt = buildPdu();
+	if (pkt == NULL)
+	{
+		PLOG_WARN << "[FlowId:" << flowId << "] link protocol "
+							<< Protocol(getLinkProtocol()).str()
+							<< " is not supported by libtins; flow skipped";
+		return;
+	}
+	RawPDU* raw = pkt->find_pdu<RawPDU>();
+	// sum of the headers and trailers of the stack: pkt->size() would include
+	// the padding of a short Ethernet frame (minimum of 60 bytes)
+	unsigned int headerSize = 0;
+	for (PDU* layer = pkt; layer != NULL; layer = layer->inner_pdu())
+	{
+		headerSize += layer->header_size() + layer->trailer_size();
+	}
+	const unsigned int maxPayload =
+			(getTransportProtocol() == PROTOCOL__TCP) ?
+					MAX_TCP_PACKET_SIZE : MAX_FRAME_SIZE;
+
+	uint sent = 0;
+	PreciseTimer::time_point windowEnd = PreciseTimer::now();
 	try
 	{
-		sender.open_l2_socket(networkInterface);
-		sender.open_l3_socket(socket_type);
+		// the packets start at the link layer (EthernetII), so they go out
+		// through the layer-2 socket that PacketSender opens on demand and
+		// closes in its destructor
+		PacketSender sender;
+		NetworkInterface iface(netInterface);
 
-		//std::cout << std::endl << "[FlowId:" << flowID << "]: <";
-		for (uint i = 0; i < npackets; i++)
+		// The ON time spans the first to the last captured packet. The window
+		// gets a tolerance, of the order of the timer precision, so that the
+		// last packet is not lost to rounding: the ON times are written with 8
+		// decimals and the constant fits add min_time to every interval.
+		PreciseTimer::time_point next = PreciseTimer::now();
+		windowEnd = next + PreciseTimer::toDuration(onTime / scale)
+				+ WINDOW_TOLERANCE;
+		for (;;)
 		{
-			sender.send(*flowPkt, iface);
-			//std::cout << i << ", ";
+			// draw the size before waiting: the drawing time overlaps the wait
+			if (raw != NULL)
+			{
+				unsigned int frame = drawFrameSize(m_sampler.bernoulli(pMode1));
+				unsigned int payload =
+						(frame > headerSize) ? frame - headerSize : 0;
+				payload = std::min(payload, maxPayload);
+				raw->payload(RawPDU::payload_type(payload, 'x'));
+			}
+
+			PreciseTimer::waitUntil(next);
+			PreciseTimer::time_point now = PreciseTimer::now();
+			if (now > next)
+			{
+				// late: shift the timeline and the window by the delay
+				windowEnd += now - next;
+				next = now;
+			}
+			sender.send(*pkt, iface);
+			sent++;
+			if (sent >= npackets)
+			{
+				break;
+			}
+
+			// compare in seconds before converting: heavy-tailed draws (e.g.
+			// Pareto with alpha < 1) can exceed the range of the clock
+			double idt = m_sampler.sample(idtModel) / scale;
+			if (idt > PreciseTimer::toSeconds(windowEnd - next))
+			{
+				break;
+			}
+			next += PreciseTimer::toDuration(idt);
 		}
-		//std::cout << ">" << endl;
-		sender.close_socket(socket_type, networkInterface);
-
-	} catch (Tins::invalid_address &e)
+	} catch (std::exception& e)
 	{
-		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR
-							<< " Tins::invalid_address: " << e.what();
-		PLOG_ERROR << "<Info>" " networkInterface:" << networkInterface
-							<< " FlowID:" << flowID << " etherProtocol:"
-							<< Protocol(etherProtocol).str() << " netProtocol"
-							<< Protocol(netProtocol).str() << " netDst:"
-							<< netDst << " netSrc:" << netSrc
-							<< " transportProtocol:"
-							<< Protocol(transportProtocol).str() << " portDst:"
-							<< portDst << " portSrc" << portSrc << " npackets:"
-							<< npackets << " pktSize:" << pktSize;
-
+		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR << " libtins: "
+							<< e.what() << " <Info> networkInterface:"
+							<< netInterface << " FlowID:" << flowId
+							<< " netProtocol:"
+							<< Protocol(getNetworkProtocol()).str()
+							<< " netDst:" << getNetworkDstAddr() << " netSrc:"
+							<< getNetworkSrcAddr() << " transportProtocol:"
+							<< Protocol(getTransportProtocol()).str()
+							<< " portDst:" << getTransportDstPort()
+							<< " portSrc:" << getTransportSrcPort();
 	}
-	catch (Tins::invalid_domain_name &e)
-	{
-		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR
-							<< " Tins::invalid_domain_name: " << e.what();
+	delete pkt;
 
-		PLOG_ERROR << "<Info>" " networkInterface:" << networkInterface
-							<< " FlowID:" << flowID << " etherProtocol:"
-							<< Protocol(etherProtocol).str() << " netProtocol"
-							<< Protocol(netProtocol).str() << " netDst:"
-							<< netDst << " netSrc:" << netSrc
-							<< " transportProtocol:"
-							<< Protocol(transportProtocol).str() << " portDst:"
-							<< portDst << " portSrc" << portSrc << " npackets:"
-							<< npackets << " pktSize:" << pktSize;
-	} catch (Tins::invalid_interface &e)
-	{
-		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR
-							<< " Tins::invalid_interface: " << e.what();
+	PLOG_DEBUG << "[FlowId:" << flowId << "] ON period: sent " << sent
+						<< " of " << npackets << " packets";
 
-		PLOG_ERROR << "<Info>" " networkInterface:" << networkInterface
-							<< " FlowID:" << flowID << " etherProtocol:"
-							<< Protocol(etherProtocol).str() << " netProtocol"
-							<< Protocol(netProtocol).str() << " netDst:"
-							<< netDst << " netSrc:" << netSrc
-							<< " transportProtocol:"
-							<< Protocol(transportProtocol).str() << " portDst:"
-							<< portDst << " portSrc" << portSrc << " npackets:"
-							<< npackets << " pktSize:" << pktSize;
-
-	} catch (Tins::invalid_packet &e)
-	{
-		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR
-							<< " Tins::invalid_packet: " << e.what();
-		PLOG_ERROR << "<Info>" " networkInterface:" << networkInterface
-							<< " FlowID:" << flowID << " etherProtocol:"
-							<< Protocol(etherProtocol).str() << " netProtocol"
-							<< Protocol(netProtocol).str() << " netDst:"
-							<< netDst << " netSrc:" << netSrc
-							<< " transportProtocol:"
-							<< Protocol(transportProtocol).str() << " portDst:"
-							<< portDst << " portSrc" << portSrc << " npackets:"
-							<< npackets << " pktSize:" << pktSize;
-	} catch (Tins::invalid_socket_type &e)
-	{
-		PLOG_ERROR << ERRORMSG_GENERAL_EXECUTION_ERROR
-							<< " Tins::invalid_socket_type: " << e.what();
-		PLOG_ERROR << "<Info>" " networkInterface:" << networkInterface
-							<< " FlowID:" << flowID << " etherProtocol:"
-							<< Protocol(etherProtocol).str() << " netProtocol"
-							<< Protocol(netProtocol).str() << " netDst:"
-							<< netDst << " netSrc:" << netSrc
-							<< " transportProtocol:"
-							<< Protocol(transportProtocol).str() << " portDst:"
-							<< portDst << " portSrc" << portSrc << " npackets:"
-							<< npackets << " pktSize:" << pktSize;
-	}
-
-	/// Free memory
-	delete flowPkt;
+	// the ON period lasts its (possibly extended) duration even when all its
+	// packets went out earlier, which keeps the ON/OFF structure of the flow
+	PreciseTimer::waitUntil(windowEnd);
 }

@@ -20,7 +20,7 @@ public:
 	 */
 	typedef enum
 	{
-		method_usleep, method_pooling, method_select
+		method_usleep, method_pooling, method_select, method_precise
 	} sleep_method;
 
 	/**

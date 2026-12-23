@@ -16,6 +16,7 @@
 #include <list>
 #include <vector>
 #include <cstdlib>
+#include <cstdint>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -97,6 +98,13 @@ public:
 	void setFlowDuration(time_sec flowDuration);
 	double getFlowStartDelay() const;
 	void setFlowStartDelay(time_sec flowStartDelay);
+
+	/**
+	 * Seed of the flow's pseudo-random engine, used by the generators that
+	 * draw values from the stochastic models (e.g. TinsFlow).
+	 */
+	std::uint64_t getRandomSeed() const;
+	void setRandomSeed(std::uint64_t seed);
 
 	protocol getLinkProtocol() const;
 	void setLinkProtocol(protocol linkProtocol);
@@ -269,6 +277,7 @@ private:
 
 	time_sec flow_duration;
 	time_sec flow_start_delay;
+	std::uint64_t flow_random_seed;
 	uint flow_ds_byte;
 	unsigned long int number_of_packets;
 	unsigned long int number_of_kbytes;
