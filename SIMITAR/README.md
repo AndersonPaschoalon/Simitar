@@ -17,42 +17,70 @@ The traffic generator is not attached to a especific technology. It has a flow s
 	<img src="https://github.com/AndersonPaschoalon/ProjetoMestrado/blob/master/SIMITAR/data/misc/arch1.svg" width="400" >
 </p>
 
-## 2. Quick installation Guide
+## 2. Installation Guide
 
-Clone the repository and go to the SIMITAR root directory:
+The steps below, in this order, install everything SIMITAR needs on a
+fresh Ubuntu or Debian host (tested on Ubuntu 24.04 and Linux Mint 22).
+
+**Step 1 — Clone the repository** and go to the SIMITAR root directory:
 ```bash
 git clone https://github.com/AndersonPaschoalon/Simitar
 cd Simitar/SIMITAR/
 ```
-Install the system packages listed in `apt-packages.txt` (Ubuntu/Debian):
+
+**Step 2 — Install the system packages** listed in `apt-packages.txt`,
+one per line: the compiler and CMake, Armadillo and SQLite (required),
+libtins, Iperf 2 and D-ITG (optional, one per engine of the generator),
+tclap, and tshark (used by the sniffer):
 ```bash
+sudo apt-get update
 xargs -a apt-packages.txt sudo apt-get install -y
 ```
-Build the C++ components with CMake. The header-only dependencies need no
-installation: plog and rapidxml are versioned in `third_party/`, and tclap
-comes from the system package or is downloaded by CMake. The executables are placed at `build/bin/`:
+The package `iperf` is Iperf 2; Iperf 3 (`iperf3`) has other options and
+is not supported. The package `d-itg` provides `ITGSend` and `ITGRecv`.
+
+**Step 3 — Install uv**, which manages the Python environment of the
+sniffer, if it is not installed yet (see the
+[uv documentation](https://docs.astral.sh/uv/getting-started/installation/)):
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**Step 4 — Build the C++ components** with CMake. The executables are
+placed at `build/bin/`:
 ```bash
 cmake -S . -B build
 cmake --build build -j
 ```
-SQLite and Armadillo are required: without them, the configuration stops.
-The dependencies of the generator engines are optional: libtins (`tins`
-engine), Iperf 2.0.9 or later (`iperf`), and D-ITG (`ditg`). When one is
-missing, CMake prints a warning and builds SIMITAR without that engine;
-the summary of the configuration lists the engines built, and so does
-`simitar-gen --help`. Install the package and run `cmake` again to add
-the engine.
+The header-only dependencies need no installation: plog and rapidxml are
+versioned in `third_party/`, and tclap comes from the system package or
+is downloaded by CMake. SQLite and Armadillo are required: without them,
+the configuration stops. The dependencies of the generator engines are
+optional: libtins (`tins` engine), Iperf 2.0.9 or later (`iperf`), and
+D-ITG (`ditg`). When one is missing, CMake prints a warning and builds
+SIMITAR without that engine; the summary of the configuration lists the
+engines built, and so does `simitar-gen --help`. Install the package and
+run `cmake` again to add the engine.
 
-The sniffer is written in Python, and its environment is managed by
-[uv](https://docs.astral.sh/uv/); `uv run` creates it on the first execution:
-```bash
-uv run sniffer/sniffer-cli.py --help
-```
-Finally, load the workspace variables. The script may be sourced from any
-directory, and it also puts `build/bin/` in the `PATH`:
+**Step 5 — Load the workspace variables.** The script may be sourced from
+any directory, and it also puts `build/bin/` in the `PATH`; the
+applications and the tests read the paths of the workspace from it:
 ```bash
 source data/config/simitar-workspace-config.sh
 ```
+
+**Step 6 — Check the installation** with the unit tests, and create the
+environment of the sniffer (`uv run` creates it on its first execution):
+```bash
+unity-tests
+uv run sniffer/sniffer-cli.py --help
+```
+
+**Privileges.** The `tins` engine sends raw frames, which requires root
+(`sudo -E env PATH=$PATH simitar-gen ...`) or, on the loopback interface,
+a user and network namespace (`unshare -rn`). The `iperf` and `ditg`
+engines need the generator running in server mode on the destination
+host (`--mode server`), which starts `iperf -s` or `ITGRecv`.
 
 | component      | executable                                                   |
 |----------------|--------------------------------------------------------------|
@@ -277,13 +305,16 @@ source data/config/simitar-workspace-config.sh
 - `third_party/`: the sources of plog and rapidxml, one folder per library
   and version, with their licenses (see `third_party/README.md`).
 - `libsimitar/`: the SIMITAR library, organized in namespaces:
-	* `core/` (`simitar::core`): the Compact Trace Descriptor, the modeling
-	  and the stochastic sampler;
+	* `core/` (`simitar::core`): the Compact Trace Descriptor and the
+	  analysis of a trace into flows and "on"/"off" periods;
+	* `statistics/` (`simitar::statistics`): the stochastic models, their
+	  registry and distribution families, their fitting (`ModelFitter`),
+	  and the sampler used by the generator;
 	* `flows/` (`simitar::flows`): the traffic generator engines (Dummy,
 	  Iperf, D-ITG, libtins) and their factory;
 	* `db/` (`simitar::db`): the trace database;
-	* `utils/` (`simitar::utils`): helper functions, logging, timers and
-	  the workspace settings.
+	* `utils/` (`simitar::utils`): helper functions, list helpers, logging,
+	  timers and the workspace settings.
 - `pcaps/`: pcap files.
 - `simitar-gen/`: the traffic generator application.
 - `sniffer/`: the sniffer component (Python).

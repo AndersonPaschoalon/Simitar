@@ -24,8 +24,9 @@ did not build, its analyzer crashed on large traces, and its libtins
 engine, the only one that crafts packets directly, ignored the models it
 was given. This report describes the refactoring that closes the project.
 We replaced the build with CMake and the Python setup with uv, fixed the
-buffer overflows of the analyzer, organized the library into namespaces,
-and rewrote the libtins engine so that each "on" period draws its
+buffer overflows of the analyzer, organized the library into namespaces
+with a uniform code style, repaired the Iperf and D-ITG engines, and
+rewrote the libtins engine so that each "on" period draws its
 inter-packet times and packet sizes from the fitted models, with a
 reproducible seed and a timer that combines `select()` with polling. On a
 10-second capture of 3351 flows, the generator runs every flow to the end.
@@ -83,12 +84,15 @@ Our contributions are the following:
   models fitted by linear regression, a weighted variant of each, the
   lognormal and gamma models, and a registry of the models that replaces
   the chains of conditionals spread over the code (Section 3.4);
-- a library organized in namespaces that separate the modeling, the
-  generator engines, the database, and the utilities (Section 3.5);
+- a library organized in namespaces that separate the trace model, the
+  statistics, the generator engines, the database, and the utilities,
+  with a uniform code style (Section 3.5);
 - a libtins engine driven by the stochastic models, with a reproducible
   seed and an accurate timer (Section 3.6);
 - an assessment of the modeling of the "on" and "off" periods
   (Section 3.7);
+- the repair of the Iperf and D-ITG engines, whose arguments we measured
+  against the tools themselves (Section 3.8);
 - measurements of the analyzer and the generator on the traces of the
   repository (Section 4).
 
@@ -431,9 +435,10 @@ and 330 s with the gradient descent.
 to six chains of conditionals, spread over four classes: the label of a
 model (twice), the model of a label, the draw of a value (twice), the
 likelihood of the information criteria, and the options of the D-ITG
-engine. `core/StochasticModels.h` replaces them with two pieces. A
+engine. `statistics/StochasticModels.h` replaces them with two pieces. A
 `DistributionFamily`, an instance of the Strategy pattern, holds the
-density and the draw of one distribution; the models that differ only by
+density and the draw of one distribution (`statistics/DistributionFamilies.h`);
+the models that differ only by
 the fitting method share it (`pareto-lr`, `pareto-wls`, and `pareto-ml`
 are all Pareto distributions). The registry is a table with one row per
 model: its identifier, its label in the CTD, and its family. The draws are
@@ -442,26 +447,51 @@ bit for bit, to those of the former sampler. The descriptors already in
 the repository were not regenerated: they remain valid outputs of the
 previous version, and the generator reads them unchanged.
 
-### 3.5 Namespaces
+### 3.5 Namespaces and code style
 
 The 38 source files of the library were in one folder. They are now in
-four, each with its own namespace inside `simitar`:
+five, each with its own namespace inside `simitar`:
 
 - `core/` (`simitar::core`): the business logic, that is, the CTD
-  (`NetworkTrace`, `NetworkFlow`), the modeling (`DataProcessor`,
-  `StochasticModelFit`), the sampler of Section 3.6, and `Protocol`;
+  (`NetworkTrace`, `NetworkFlow`), the analysis of a trace into flows and
+  their "on" and "off" periods (`DataProcessor`), and `Protocol`;
   `Defines.h` holds the common types in `simitar` itself;
+- `statistics/` (`simitar::statistics`): the stochastic models, that is,
+  the registry and the distribution families (`StochasticModels`,
+  `DistributionFamilies`), the fitted model (`StochasticModelFit`), the
+  fitting of the inter-packet and packet-size models (`ModelFitter`), and
+  the sampler of Section 3.6 (`StochasticSampler`); the name avoids the
+  `math` of Armadillo, a type in the global namespace;
 - `flows/` (`simitar::flows`): the engines (`DummyFlow`, `IperfFlow`,
   `DitgFlow`, `TinsFlow`) and the factory that creates them;
 - `db/` (`simitar::db`): the access to the SQLite database;
-- `utils/` (`simitar::utils`): helper functions, CSV files, logging
-  macros, regression-test helpers, the timer of Section 3.6, and the
-  workspace settings.
+- `utils/` (`simitar::utils`): helper functions, list helpers
+  (`ListUtils.h`), CSV files, logging macros, regression-test helpers,
+  the timer of Section 3.6, and the workspace settings.
 
-The includes name the folder (`#include "core/NetworkTrace.h"`). The move
-did not change the behavior: the CTD written by the analyzer and the
-packets sent by the generator, with the same seed, are identical before
-and after it.
+`ModelFitter` was extracted from `DataProcessor`, which held both the
+analysis of a trace and the fitting, in about 4800 lines; `DataProcessor`
+now configures a `ModelFitter` and calls it for each flow.
+
+We then applied four rules of style to the whole library. Every class
+with any logic, even of one line, is split into a header and a source
+file; only data structures may be defined in a header alone, and no class
+is defined only in a source file (the distribution families, the table of
+the engines, and the table of the D-ITG options moved to headers). Members
+are private unless another class needs them: we made every non-virtual
+public member private and let the compiler name, over three rounds, the
+ones that other classes use; 53 members became private. Every access to a
+member names `this->`. Every public declaration of a header has a Doxygen
+comment, and every private method a short comment, without removing any
+documentation that existed. The moves, the access changes, and the
+`this->` were made with libclang, from the syntax tree, not by text
+search.
+
+The includes name the folder (`#include "core/NetworkTrace.h"`). None of
+these changes altered the behavior: after each step, the CTD written by
+the analyzer for every trace of the database is identical, byte for byte,
+the same unit tests pass, and the packets sent by the generator, with the
+same seed, are the same.
 
 ### 3.6 The libtins engine
 
@@ -610,6 +640,70 @@ does for its sessions (`litgen-lightweight-traffic-generator`); the
 generator could then compare both strategies, as OpenLiTGen does with its
 memoryless test.
 
+### 3.8 The Iperf and D-ITG engines
+
+Both engines run an external program for each "on" period of a flow:
+`iperf -c` and `ITGSend`, with the server side (`iperf -s`, `ITGRecv`)
+started by `simitar-gen --mode server`. We reviewed how they build the
+command line and measured, with D-ITG 2.8.1 on a loopback interface, the
+meaning of the arguments that the help of `ITGSend` leaves ambiguous: we
+sent 200 packets with each inter-departure option and divided the total
+time reported by `ITGDec` by 200. Table 3.3 gives the result.
+
+**Table 3.3 — Inter-departure options of ITGSend 2.8.1, measured.**
+
+| Option | Arguments | Mean IDT measured | Reading |
+|---|---|---|---|
+| `-C 100` | rate | 10.1 ms | packets per second |
+| `-E 100` | mean rate | 11.0 ms | packets per second |
+| `-N 10 0.001` | mean, deviation | 10.1 ms | milliseconds |
+| `-V 3 10` | shape, scale | 14.7 ms | Pareto mean 15 ms |
+| `-G 4 5` | shape, scale | 20.7 ms | gamma mean 20 ms |
+| `-Y 10 0.001` | location, scale | 10.1 ms | location first |
+| `-W 2 10` | (help: shape, scale) | 1.96 ms | scale 2, shape 10 |
+| `-W 10 2` | | 8.73 ms | scale 10, shape 2 |
+
+The distributions thus take inter-departure times in milliseconds, which
+is why the D-ITG engine reads the `.ms.xml` descriptor; `-W` takes the
+scale before the shape, contrary to its help. The engine had the
+following defects, all fixed:
+
+- `-t`, the duration of `ITGSend`, was the duration of the whole flow,
+  multiplied by 1000 although the descriptor was already in milliseconds
+  (5.4 minutes of the `skype` flow became 3.7 days), and no `-z` bounded
+  the number of packets. Each call now sends the packets of its "on"
+  period (`-z`), within its duration extended by the limit k of the
+  termination criterion (`-t`), as the libtins engine does.
+- The Weibull parameters were passed in the order of the help, which is
+  the reverse of the one D-ITG uses; `-C` received the constant
+  inter-departure time instead of a rate.
+- Only five models had an option; a flow whose best model had none fell
+  silently on the next one, and a flow of a single packet, whose list of
+  models ends at once, read past its end. The options are now chosen by
+  distribution family, through the registry of Section 3.4, so that every
+  fitting method of a family maps; gamma (`-G`) and exponential (`-E`, as
+  a rate) were added; the loop is bounded; and a warning names the model
+  skipped. Only the lognormal has no option.
+- The packet size (`-c`) was the first parameter of the model, which for
+  `exponential-me` is a rate. It is now the mean payload of the "on"
+  period, that is, its bytes divided by its packets, less the headers.
+- `ITGSend` drew from its own random seed. It accepts one in (0, 1)
+  (`-s`); the engine draws one per period from the seed of the flow, so
+  that `--seed` reproduces the commands, as with libtins.
+
+The Iperf engine had defects of the same kind: `--num` received a number
+of packets, but counts bytes; `--bind` bound the client to the captured
+source address, which is not an address of the host, with the
+destination port; `--ttl` applies only to multicast; and the rate in
+packets per second, which Iperf 2 accepts only for UDP, was also given to
+TCP flows. The engine now gives UDP flows the packet rate and the mean
+payload of the period (`--len`), and TCP flows its rate in bits per
+second; it ends the period at its duration (`--time`) under `timeout`, or
+at its bytes (`--num`) otherwise, with `timeout(1)` enforcing the limit k
+of `compromise`, since Iperf cannot stop at whichever comes first. Both
+engines run their commands through one function that copies the output
+line by line, without the fixed buffers of 2048 bytes they used.
+
 ## 4 Results
 
 ### 4.1 Setup
@@ -746,6 +840,24 @@ mean of 20.05 ms and a standard deviation of 0.82 ms. The two heavy-tailed
 flows sent too few packets to be fitted (fewer than `--min-pkts`), and the
 analyzer gives them the constant model.
 
+### 4.6 The D-ITG engine
+
+We ran the D-ITG engine on the two traces of the repository with UDP and
+TCP flows, `arboc3` (19 flows, 36 packets) and `http-chunked-gzip` (2
+TCP flows, 28 packets), with `simitar-gen --mode server` and the client in
+the same network namespace. With `http-chunked-gzip`, the engine sent 26
+of the 28 packets under `timeout` and all 28 under `packet-count`. With
+`arboc3`, it sent 17 at first: `ITGRecv` 2.8.1 aborts on an error of a
+single flow ("Cannot send ack closed flow id") and then refuses every
+other connection. Run alone, each of the 17 commands of the trace
+succeeds, and so do concurrent flows to the same port; the abort depends
+on the interleaving of the flows. The server of the engine now restarts
+`ITGRecv` when it exits, and the engine sent 26 packets under `timeout`
+and 28 under `packet-count`; the rest belong to flows that started while
+`ITGRecv` restarted. Two runs with the same seed produced the same
+commands. The Iperf engine compiles, but we did not run it: Iperf was not
+installed on the host of these measurements (Appendix B).
+
 ## 5 Conclusion
 
 SIMITAR builds again from a fresh clone, with CMake, uv, and a list of
@@ -768,7 +880,9 @@ parameters such as k while the traffic is generated, so that the Hurst
 exponent of the synthetic traffic approaches that of the capture. The
 stochastic modeling of the "on" and "off" periods fits the code but not
 our traces, and would require longer captures or a model per class of
-flow. With this release, the project is closed; its ideas continue in
+flow. The Iperf and D-ITG engines, never exercised before, now follow
+the "on" periods of the descriptor and the termination criterion, and
+D-ITG runs reproduce from their seed. With this release, the project is closed; its ideas continue in
 OpenLiTGen and in the GAN-based generator.
 
 ## References
@@ -813,9 +927,10 @@ and feature matrices replaced by `linearRegression` (closed form, with
 optional weights) and `linearizedFitting`, with one `LinearizedModel` per
 model; new candidates `weibull-wls`, `exponential-wls`, `pareto-wls`,
 `cauchy-wls` (`weightedLinearizedFitting`), `lognormal`, and `gamma`;
-`core/StochasticModels.h` with the distribution families and the registry
+`statistics/StochasticModels.h` and `statistics/DistributionFamilies.h`
+with the distribution families and the registry
 of the models, used by `StochasticModelFit`, `StochasticSampler`,
-`DataProcessor::logLikehood`, and `DitgFlow`; `pdf_uniform`, unused,
+`ModelFitter::logLikehood`, and `DitgFlow`; `pdf_uniform`, unused,
 removed (Section 3.4); `NetworkTrace::writeToFile` without fixed
 buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for the lists read from the XML;
 `SimitarWorkspace` with `std::string`; destructor of `NetworkFlow`;
@@ -823,11 +938,19 @@ buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for 
 label without the trailing space; clear error on a format mismatch;
 packet-size models sorted by the criterion (Section 3.3).
 
-**A.5 Library: namespaces.** Folders `core/`, `flows/`, `db/`, `utils/`
-and the namespaces of Section 3.5; no change of behavior.
+**A.5 Library: namespaces and style.** Folders `core/`, `statistics/`,
+`flows/`, `db/`, `utils/` and the namespaces of Section 3.5;
+`ModelFitter` extracted from `DataProcessor`; `utils/ListUtils.h` with
+the list helpers; `RegressionTests::compareDouble` static. Every class
+with logic split into header and source (`core/Protocol.cpp` new; the
+methods of `StochasticModelFit`, `NetworkFlow`, `DummyFlow`, and
+`DistributionFamily` moved out of the headers); `NetworkFlowFactory::Engine`,
+`DitgFlow::DitgIdtOption`, and `ModelFitter::ExpectedFit` moved to headers;
+53 members made private; `this->` on every member access; Doxygen on the
+public declarations. No change of behavior.
 
 **A.6 Generator: libtins engine rewritten.** New `StochasticSampler`
-(`core/`) and `PreciseTimer` (`utils/`); `TinsFlow::flowGenerate` as in
+(`statistics/`) and `PreciseTimer` (`utils/`); `TinsFlow::flowGenerate` as in
 Section 3.6; seed per flow (`NetworkFlow::setRandomSeed`,
 `NetworkTrace::setRandomSeed`) and `simitar-gen -s/--seed`; the dummy
 engine waits with `PreciseTimer`, which also fixes an uninitialized
@@ -836,6 +959,14 @@ variable of its former polling mode. `simitar-gen
 `-k/--max-window-extension`
 (`NetworkFlow::setTerminationCriterion`,
 `NetworkTrace::setTerminationCriterion`).
+
+**A.9 Generator: Iperf and D-ITG engines.** The fixes of Section 3.8:
+the "on" period and the limit k in the commands (`-t`, `-z`; `--time`,
+`--num`, `timeout`); the order of the Weibull parameters and the rate of
+`-C`; the options by distribution family, with gamma and exponential;
+the bounded loop over the models; the mean payload as packet size; the
+seed of `ITGSend`; the restart of `ITGRecv`; the removal of `--bind`,
+`--ttl`, and the repeated `--nodelay`; `DummyFlow::runCommand`.
 
 **A.8 Dependencies: third_party.** plog and rapidxml versioned as sources
 in `SIMITAR/third_party/`, with their licenses and origin; the rest of
@@ -871,5 +1002,9 @@ address them.
    does not check that the requested position exists in the list.
 5. **Speed of the analyzer** on traces with thousands of flows
    (Section 4.4), not profiled.
-6. **Iperf and D-ITG engines** were not exercised in this work: neither
-   tool is packaged with the build, and our changes did not touch them.
+6. **Iperf and D-ITG engines.** The Iperf engine was compiled but not
+   run (Section 4.6). D-ITG has no option for the lognormal model, nor
+   for the two modes of the packet sizes: it sends the mean payload of
+   each period. `ITGRecv` 2.8.1 aborts on some errors of one flow; the
+   engine restarts it, but the flows that start meanwhile are lost. The
+   inter-departure times of Iperf are its own, not those of the models.

@@ -11,8 +11,10 @@ no longer crashes on large traces, and the libtins engine of the
 generator, for the first time, draws its inter-packet times and packet
 sizes from the models the analyzer selects. The fits by linear
 regression, distorted since 2017, are fixed and exact, and the analyzer
-has six new candidate models. The library is organized in namespaces, and
-the repository no longer versions build outputs. The
+has six new candidate models. The Iperf and D-ITG engines follow the
+"on" periods of the descriptor. The library is organized in namespaces,
+with a uniform code style, and the repository no longer versions build
+outputs. The
 decisions and measurements are in
 `Docs/technical-report/TechnicalReport.md`; the release names are in
 `Docs/Releases.md`. Known issues: with heavy-tailed fits whose shape is
@@ -53,9 +55,21 @@ releases are listed on the GitHub releases page.
   sniffer: `uv run sniffer/sniffer-cli.py`. It runs on Python 3.12, and
   asks for root privilege only for live captures.
 - **Namespaces.** The library is split into `core/` (`simitar::core`),
-  `flows/` (`simitar::flows`), `db/` (`simitar::db`) and `utils/`
+  `statistics/` (`simitar::statistics`: the stochastic models, their
+  fitting in the new class `ModelFitter`, and the sampler), `flows/`
+  (`simitar::flows`), `db/` (`simitar::db`) and `utils/`
   (`simitar::utils`); includes name the folder, e.g.
   `"core/NetworkTrace.h"`.
+- **Code style.** Every class with logic is split into header and source
+  file, members are private unless another class uses them (53 became
+  private), every member access names `this->`, and every public
+  declaration has a Doxygen comment.
+- **Iperf and D-ITG engines follow the "on" periods.** Each call of
+  `ITGSend` or `iperf` sends the packets of one "on" period within its
+  duration, extended by the limit k of `--flow-termination-criteria`;
+  D-ITG takes its seed from `--seed`, its options by distribution family
+  (gamma and exponential added), and the mean payload of the period as
+  packet size; the server restarts `ITGRecv` when it aborts.
 - **libtins engine driven by the models.** In each "on" period, the
   engine draws the interval of each packet from the selected inter-packet
   model and its size from the packet-size models, waits with `select()`
@@ -95,12 +109,13 @@ releases are listed on the GitHub releases page.
 
 - The packet-size models are sorted by the chosen criterion (AIC or
   BIC), as the inter-packet models already were.
-- New classes `core::StochasticSampler` and `utils::PreciseTimer`; the
+- New classes `statistics::StochasticSampler` and `utils::PreciseTimer`; the
   dummy engine also waits with `PreciseTimer`.
-- `core/StochasticModels.h`: one `DistributionFamily` per distribution
+- `statistics/StochasticModels.h` and `statistics/DistributionFamilies.h`:
+  one `DistributionFamily` per distribution
   (density and draw) and a registry with one row per model, which replace
   the chains of conditionals on the model in `StochasticModelFit`,
-  `StochasticSampler`, `DataProcessor` and `DitgFlow`. Draws are unchanged
+  `StochasticSampler`, `ModelFitter` and `DitgFlow`. Draws are unchanged
   for a given seed.
 - `Docs/technical-report/TechnicalReport.md`: the technical report of this
   refactoring. `Docs/Releases.md`: the releases and their lemurs.
@@ -135,6 +150,17 @@ releases are listed on the GitHub releases page.
   for IPv6 over UDP, and its frames have the drawn size (libtins padded
   small frames, which made them 18 bytes short).
 - The dummy engine's polling mode read an uninitialized start time.
+- D-ITG engine: `-t` was the duration of the whole flow, 1000 times too
+  large with the `.ms.xml` descriptors; the Weibull shape and scale were
+  swapped (`ITGSend -W` takes the scale first, contrary to its help);
+  `-C` received an inter-departure time instead of a rate; `-c` received
+  the first parameter of the packet-size model (a rate, for
+  `exponential-me`); flows of a single packet read past the end of their
+  list of models.
+- Iperf engine: `--num` received a number of packets but counts bytes;
+  `--bind` used the captured source address and the destination port;
+  `--ttl`, which applies only to multicast, and a repeated `--nodelay`
+  were removed; the packet rate is given only to UDP flows.
 - The fixture of the unit test "Read and Write to the XML" had an
   attribute the descriptor no longer writes.
 - `popen2` checks the result of `pipe()`.
