@@ -955,43 +955,21 @@ list<StochasticModelFit>* DataProcessor::fitModelsPsSize(
 inline void DataProcessor::weibullFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-//init
-	int iterations = 1500;
-	double learning_rate = 0.01;
-	vec theta = zeros(2);
-	vec J_history = zeros(iterations);
-
-//linearization
-	vec y = log(-log(1.0 + diferential - interArrivalCdf));
-	vec x = log(interArrival);
-	mat* X = featureMatrix(x);
-
-//gradient descendent
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
-
-//parameter evaluation
-	double weibull_alpha = theta(1);
-	double weibull_betha = exp(-theta(0) / theta(1));
-
-	if (isRealPositive(weibull_alpha, weibull_betha))
+	// F = 1 - exp(-(t/beta)^alpha)  =>  log(-log(1 - F)) = alpha*log(t) - alpha*log(beta)
+	LinearizedModel model;
+	model.family = "weibull";
+	model.x = [](const vec& t) { return vec(log(t)); };
+	model.y = [this](const vec& F)
+	{	return vec(log(-log(1.0 + diferential - F)));};
+	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
-		paramVec(0) = weibull_alpha;
-		paramVec(1) = weibull_betha;
-	}
-	else
-	{
-		paramVec(0) = default_weibullAlpha;
-		paramVec(1) = default_weibullBeta;
-	}
-
-	delete X;
-
-//information criterion
-	double aic = informationCriterion(interArrival, "weibull", paramVec, "aic");
-	double bic = informationCriterion(interArrival, "weibull", paramVec, "bic");
-	infoCriterion(0) = aic;
-	infoCriterion(1) = bic;
-
+		p(0) = theta(1);					// alpha
+		p(1) = exp(-theta(0) / theta(1));	// beta
+		return (p(0) > 0 && p(1) > 0);
+	};
+	model.defaults = { default_weibullAlpha, default_weibullBeta };
+	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+			infoCriterion);
 }
 
 inline void DataProcessor::normalFitting(const vec& interArrival, vec& paramVec,
@@ -1012,43 +990,20 @@ inline void DataProcessor::normalFitting(const vec& interArrival, vec& paramVec,
 inline void DataProcessor::exponentialLrFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-//init
-	int iterations = 1500;
-	double learning_rate = 0.01;
-	vec theta = zeros<vec>(2);
-	vec J_history = zeros<vec>(iterations);
-
-//linearization
-	vec y = log(1.00 + diferential - interArrivalCdf);
-//vec y = log(1.00 - interArrivalCdf);
-	vec x = interArrival;
-	mat* X = featureMatrix(x);
-
-//gradient descendent
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
-
-//parameter evaluation
-	double exp_lambda = -theta(1);
-
-	if (isRealPositive(exp_lambda))
+	// F = 1 - exp(-lambda*t)  =>  log(1 - F) = -lambda*t
+	LinearizedModel model;
+	model.family = "exponential";
+	model.x = [](const vec& t) { return t; };
+	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
-		paramVec(0) = exp_lambda;
-	}
-	else
-	{
-		paramVec(0) = default_exponentialLambda;
-	}
-	paramVec(1) = 0;
-
-	delete X;
-
-//information criterion
-	double aic = informationCriterion(interArrival, "exponential", paramVec,
-			"aic");
-	double bic = informationCriterion(interArrival, "exponential", paramVec,
-			"bic");
-	infoCriterion(0) = aic;
-	infoCriterion(1) = bic;
+		p(0) = -theta(1);	// lambda
+		p(1) = 0;
+		return (p(0) > 0);
+	};
+	model.defaults = { default_exponentialLambda, 0 };
+	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+			infoCriterion);
 }
 
 inline void DataProcessor::exponentialMeFitting(const vec& interArrival,
@@ -1069,41 +1024,22 @@ inline void DataProcessor::exponentialMeFitting(const vec& interArrival,
 inline void DataProcessor::paretoLrFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-//init
-	int iterations = 1500;
-	double learning_rate = 0.01;
-	vec theta = zeros(2);
-	vec J_history = zeros(iterations);
-
-//linearization
-	vec y = log(1.00 + diferential - interArrivalCdf);
-//vec y = log(1.00 - interArrivalCdf);
-	vec x = log(interArrival);
-	mat* X = featureMatrix(x);
-
-//gradient descendent
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
-
-//parameter evaluation
-	double pareto_alpha = -theta(1);
-	double pareto_xm = interArrival.min();
-	if (isRealPositive(pareto_alpha))
+	// F = 1 - (xm/t)^alpha  =>  log(1 - F) = -alpha*log(t) + alpha*log(xm);
+	// xm is the smallest sample, as in the maximum likelihood fit
+	const double xm = interArrival.min();
+	LinearizedModel model;
+	model.family = "pareto";
+	model.x = [](const vec& t) { return vec(log(t)); };
+	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.parameters = [xm](const vec& theta, const vec&, vec& p)
 	{
-		paramVec(0) = pareto_alpha;
-	}
-	else
-	{
-		paramVec(0) = default_paretoAlpha;
-	}
-	paramVec(1) = pareto_xm;
-
-	delete X;
-
-//information criterion
-	double aic = informationCriterion(interArrival, "pareto", paramVec, "aic");
-	double bic = informationCriterion(interArrival, "pareto", paramVec, "bic");
-	infoCriterion(0) = aic;
-	infoCriterion(1) = bic;
+		p(0) = -theta(1);	// alpha
+		p(1) = xm;
+		return (p(0) > 0);
+	};
+	model.defaults = { default_paretoAlpha, xm };
+	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+			infoCriterion);
 }
 
 inline void DataProcessor::paretoMlhFitting(const vec& interArrival,
@@ -1134,70 +1070,65 @@ inline void DataProcessor::paretoMlhFitting(const vec& interArrival,
 inline void DataProcessor::cauchyFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-//initialization
-	int iterations = 1500;
-	double learning_rate = 0.01;
-	int m = interArrival.size();
-//double minInterArrival = interArrival.min();
-//double y_max = 1.0 / minInterArrival;
-
-//avoid too high numbers when tan() tends to infinity
-	vec interArrivalCdf_temp = zeros<vec>(m);
-
-	for (int i = 0; i < m; i++)
+	// F = 1/2 + atan((t - x0)/gamma)/pi  =>  tan(pi*(F - 1/2)) = t/gamma - x0/gamma;
+	// F is clamped away from 0 and 1, where the tangent diverges
+	LinearizedModel model;
+	model.family = "cauchy";
+	model.x = [](const vec& t) { return t; };
+	model.y = [this](const vec& F)
+	{	return vec(tan(datum::pi * (clamp(F, almost_zero, almost_one) - 0.5)));};
+	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
-		if (interArrivalCdf(i) < almost_zero)
-		{
-			interArrivalCdf_temp(i) = almost_zero;
-		}
-		else if (interArrivalCdf(i) > almost_one)
-		{
-			interArrivalCdf_temp(i) = almost_one;
-		}
-		else
-		{
-			interArrivalCdf_temp(i) = interArrivalCdf(i);
-		}
-	}
+		p(0) = 1.0 / theta(1);			// gamma
+		p(1) = -theta(0) / theta(1);	// x0
+		return (p(0) > 0);
+	};
+	model.defaults = { default_cauchyGamma, default_cauchyX0 };
+	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+			infoCriterion);
+}
 
-	vec y = tan(datum::pi * (interArrivalCdf_temp - 0.5));
-//for (int i = 0; i < m; i++)
-//{
-//	//avoid too high numbers when tan() tends to infinity
-//	if (y(i) > y_max)
-//		y(i) = y_max;
-//}
-
-//linearization
-	vec J_history = zeros<vec>(iterations);
-	vec theta = zeros(2);
-	mat* X = featureMatrix(interArrival);
-
-//gradient descendent
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
-
-//parameter evaluation
-	double cauchy_gamma = double(1.0) / theta(1);
-	double cauchy_x0 = -theta(0) / theta(1);
-	if (isRealPositive(cauchy_gamma))
+bool DataProcessor::linearRegression(const vec& x, const vec& y, vec& theta)
+{
+	theta = zeros<vec>(2);
+	if (x.n_elem < 2 || x.n_elem != y.n_elem || !x.is_finite()
+			|| !y.is_finite())
 	{
-		paramVec(0) = cauchy_gamma;
-		paramVec(1) = cauchy_x0;
+		return (false);
 	}
-	else
+	const double meanX = mean(x);
+	const double meanY = mean(y);
+	const vec dx = x - meanX;
+	const double sxx = dot(dx, dx);
+	if (!(sxx > 0.0))
 	{
-		paramVec(0) = default_cauchyGamma;
-		paramVec(1) = default_cauchyX0;
+		return (false); // constant x: the slope is undefined
 	}
+	theta(1) = dot(dx, y - meanY) / sxx;
+	theta(0) = meanY - theta(1) * meanX;
+	return (theta.is_finite());
+}
 
-	delete X;
-
-//information criterion
-	double aic = informationCriterion(interArrival, "cauchy", paramVec, "aic");
-	double bic = informationCriterion(interArrival, "cauchy", paramVec, "bic");
-	infoCriterion(0) = aic;
-	infoCriterion(1) = bic;
-
+void DataProcessor::linearizedFitting(const LinearizedModel& model,
+		const vec& interArrival, const vec& interArrivalCdf, vec& paramVec,
+		vec& infoCriterion)
+{
+	vec theta;
+	bool valid = linearRegression(model.x(interArrival),
+			model.y(interArrivalCdf), theta)
+			&& model.parameters(theta, interArrival, paramVec)
+			&& paramVec.is_finite();
+	if (!valid)
+	{
+		// the defaults compete like any other fit: the information
+		// criteria decide whether they survive
+		paramVec(0) = model.defaults(0);
+		paramVec(1) = model.defaults(1);
+	}
+	infoCriterion(0) = informationCriterion(interArrival, model.family,
+			paramVec, "aic");
+	infoCriterion(1) = informationCriterion(interArrival, model.family,
+			paramVec, "bic");
 }
 
 void DataProcessor::constantFitting(const vec& interArrival, vec& paramVec,
@@ -1376,90 +1307,9 @@ inline vec* DataProcessor::empiricalCdf(list<double>& empiricalData)
 	return (interArrivalCdf);
 }
 
-inline mat* DataProcessor::featureMatrix(list<double>& empiricalData)
-{
-	int data_size = empiricalData.size();
-	mat* featureMatrix = new mat(ones<mat>(data_size, 2));
 
-	int i = 0;
-	for (list<double>::iterator it = empiricalData.begin();
-			it != empiricalData.end(); it++)
-	{
-		(*featureMatrix)(i, 1) = *it;
-		i++;
-	}
 
-	return (featureMatrix);
 
-}
-
-inline mat* DataProcessor::featureMatrix(const vec& empiricalData)
-{
-	int data_size = empiricalData.size();
-	mat* featureMatrix = new mat(ones<mat>(data_size, 2));
-	for (int i = 0; i < data_size; i++)
-	{
-		(*featureMatrix)(i, 1) = empiricalData(i);
-	}
-
-	return (featureMatrix);
-}
-
-inline double DataProcessor::computeCost(const mat& X, const vec& y,
-		const vec& theta)
-{
-	double J = .0;
-	double jtemp = .0;
-	int m = y.size();
-
-	for (int i = 0; i < m; i++)
-	{
-		jtemp = jtemp + pow(double(theta(0) + theta(1) * X(i, 1) - y(i)), 2);
-
-	}
-	J = (1.0 / double(2 * m)) * jtemp;
-
-	return (J);
-}
-
-//TODO O GRADIENT DESCENDENT PRECISA POSSUIR UMA CONDIÇÃO DE PARADA PARA CONVERGENCIA
-//TODO 1500 STEPS PARA TODOS OS CASOS É MUITO, MUITO!!!
-inline void DataProcessor::gradientDescendent(const mat& X, const vec& y,
-		const double learning_rate, const int num_iters, vec& theta,
-		vec& J_history)
-{
-
-	int m = y.n_rows; //number of training examples
-	double temp1 = .0;
-	double temp2 = .0;
-	double delta1 = .0;
-	double delta2 = .0;
-	vec x = X.col(1);
-
-	for (int i = 0; i < num_iters; i++)
-	{
-		temp1 = .0;
-		temp2 = .0;
-		delta1 = .0;
-		delta2 = .0;
-
-		//slope
-		delta1 = sum(theta(0) + theta(1) * x - y) / double(m);
-		delta2 = sum((theta(0) + theta(1) * x - y) % x) / double(m);
-
-		//linear regression
-		temp1 = theta(0) - learning_rate * delta1;
-		temp2 = theta(1) - learning_rate * delta2;
-
-		theta(0) = temp1;
-		theta(1) = temp2;
-
-		//Save the cost J in every iteration
-		J_history(i) = computeCost(X, y, theta);
-
-	}
-
-}
 
 inline double DataProcessor::informationCriterion(const vec& data,
 		const string& functionName, const vec& paramVet,
@@ -1948,53 +1798,32 @@ bool DataProcessor::test_empiricalCdf()
 	return (true);
 }
 
-bool DataProcessor::test_computeCost()
+bool DataProcessor::test_linearRegression()
 {
-	list<double> interArrival_sample =
-	{ 5.0000e-07, 1.5000e-06, 1.5000e-06, 2.5000e-06, 2.5000e-06, 3.5000e-06,
-			4.5000e-06, 7.5000e-06, 1.2500e-05, 1.9500e-05, 3.1500e-05,
-			4.3500e-05, 6.0500e-05, 7.6500e-05, 1.1050e-04, 1.4050e-04,
-			1.8150e-04, 2.1150e-04, 2.3350e-04, 2.4350e-04, 2.5650e-04,
-			3.0350e-04, 4.1250e-04, 1.3655e-03, 1.1593e-02, 3.2483e-02,
-			8.1235e-02, 2.0939e-01, 5.0755e-01, 1.7351e+00 };
-	mat* X = featureMatrix(interArrival_sample);
-	vec emCdf_octave =
-	{ 0.033333, 0.100000, 0.100000, 0.166667, 0.166667, 0.200000, 0.233333,
-			0.266667, 0.300000, 0.333333, 0.366667, 0.400000, 0.433333,
-			0.466667, 0.500000, 0.533333, 0.566667, 0.600000, 0.633333,
-			0.666667, 0.700000, 0.733333, 0.766667, 0.800000, 0.833333,
-			0.866667, 0.900000, 0.933333, 0.966667, 1.000000 };
-//emCdf_octave = emCdf_octave.t();
-	double J_expected1 = 0.17535;
-	double J_expected2 = 1.5341;
-	double J_expected3 = 9.0244;
-
-	vec theta = zeros(2);
-
-	double J = computeCost(*X, emCdf_octave, theta);
-	if (!compareDouble(J, J_expected1, 0.001))
+	// exact line: y = 1.5 - 2x
+	vec x = { 0.1, 0.5, 1.0, 2.0, 7.5 };
+	vec y = 1.5 - 2.0 * x;
+	vec theta;
+	if (!linearRegression(x, y, theta) || !compareDouble(theta(0), 1.5)
+			|| !compareDouble(theta(1), -2.0))
 	{
-		//cout << "J1 = " << J << "\nJ_expected1 = "<< J_expected1 << endl;
 		return (false);
 	}
-	theta(0) = 2;
-	theta(1) = 2;
-	J = computeCost(*X, emCdf_octave, theta);
-	if (!compareDouble(J, J_expected2, 0.001))
+	// least squares of (0,0), (1,1), (2,1): slope 1/2, intercept 1/6
+	vec x2 = { 0.0, 1.0, 2.0 };
+	vec y2 = { 0.0, 1.0, 1.0 };
+	if (!linearRegression(x2, y2, theta) || !compareDouble(theta(0), 1.0 / 6.0)
+			|| !compareDouble(theta(1), 0.5))
 	{
-		//cout << "J2 = " << J << "\nJ_expected2 = "<< J_expected2 << endl;
 		return (false);
 	}
-	theta(0) = 1.5;
-	theta(1) = 12;
-	J = computeCost(*X, emCdf_octave, theta);
-	if (!compareDouble(J, J_expected3, 0.001))
+	// undefined lines: constant x, non-finite y
+	vec xc = { 3.0, 3.0, 3.0 };
+	vec yinf = { 0.0, datum::inf, 1.0 };
+	if (linearRegression(xc, y2, theta) || linearRegression(x2, yinf, theta))
 	{
-		//cout << "J3 = " << J << "\nJ_expected3 = "<< J_expected3 << endl;
 		return (false);
 	}
-
-	delete X;
 	return (true);
 }
 
@@ -2014,19 +1843,12 @@ bool DataProcessor::test_informationCriterion()
 	}
 	interArrivalCdf = empiricalCdf(list_interArrival);
 
-//gradient descendent
-	int iterations = 1500;
-	double learning_rate = 0.01;
+// Weibull parameters of the Octave prototype for this sample (intercept
+// and slope of its linearization), so that this test depends only on the
+// information criteria, not on the fitting method
 	double ex_bic = -33712.7042;
 	double ex_aic = -33724.6567;
-	vec theta = zeros(2);
-	vec J_history = zeros(iterations);
-
-	vec y = log(-log(1.0 + diferential - *interArrivalCdf));
-	vec x = log(interArrival);
-	mat* X = featureMatrix(x);
-
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
+	vec theta = { 1.660453, 0.248811 };
 
 	double weibull_alpha = theta(1);
 	double weibull_betha = exp(-theta(0) / theta(1));
@@ -2096,62 +1918,6 @@ bool DataProcessor::test_cdf_weibull()
 	return (false);
 }
 
-bool DataProcessor::test_gradientDescendent()
-{
-//mat M;
-//M.load("CppAlgorithms/data_sample.txt");
-//vec interArrival = sort(M.col(3)) + min_time;
-	vec interArrival = sort(interArrivalSample) + min_time;
-
-	int m = interArrival.size();
-	list<double> list_interArrival;
-	vec* interArrivalCdf;
-	for (int i = 0; i < m; i++)
-	{
-		list_interArrival.push_back(interArrival(i));
-	}
-	interArrivalCdf = empiricalCdf(list_interArrival);
-
-//gradient descendent
-	int iterations = 1500;
-	double learning_rate = 0.01;
-	vec theta = zeros(2);
-	vec J_history = zeros(iterations);
-
-	vec y = log(-log(1.0 + diferential - *interArrivalCdf));
-	vec x = log(interArrival);
-	mat* X = featureMatrix(x);
-
-	gradientDescendent(*X, y, learning_rate, iterations, theta, J_history);
-
-//expected values
-	double Jlast = 0.083359;
-	double theta0 = 1.660453;
-	double theta1 = 0.248811;
-	double acErr = 0.05;
-//cout << "res: " << J_history(iterations - 1) << "     " << "exp: " << Jlast
-//		<< endl;
-//cout << "res: " << theta(0) << "     " << "exp: " << theta0 << endl;
-//cout << "res: " << theta(1) << "     " << "exp: " << theta1 << endl;
-
-	if (!compareDouble(J_history(iterations - 1), Jlast, acErr))
-	{
-		return (false);
-	}
-	else if (!compareDouble(theta(0), theta0, acErr))
-	{
-		return (false);
-	}
-	else if (!compareDouble(theta(1), theta1, acErr))
-	{
-		return (false);
-	}
-
-	delete interArrivalCdf;
-	delete X;
-	return (true);
-
-}
 
 bool DataProcessor::test_pdf_exponential()
 {
@@ -2385,19 +2151,22 @@ bool DataProcessor::test_fitModelsInterArrival()
 	}
 	interArrivalCdf = empiricalCdf(list_interArrival);
 
-//list of expected values
-	double weibull_alpha = 0.24881;
-	double weibull_betha = 0.0012639;
+//list of expected values. The linear-regression fits (Weibull, Exponential
+//LR, Pareto LR, Cauchy) are the exact least-squares lines, checked against
+//numpy.polyfit on the same sample; the former values came from 1500 steps of
+//a gradient descent that had not converged.
+	double weibull_alpha = 0.267363;
+	double weibull_betha = 0.000987;
 	double normal_mu = 0.054792;
 	double normal_sigma = 0.205602;
 	double exponentialMe_lambda = 18.250783;
-	double exponentialLr_lambda = 2.023115;
-	double paretoLr_alpha = 0.225451;
+	double exponentialLr_lambda = 4.251719;
+	double paretoLr_alpha = 0.257896;
 	double paretoLr_xm = 0.000000;
 	double paretoMlh_alpha = 0.171674;
 	double paretoMlh_xm = 0.000000;
-	double cauchy_gamma = 0.000067;
-	double cauchy_x0 = 0.005750;
+	double cauchy_gamma = 0.000196;
+	double cauchy_x0 = 0.033056;
 	double acErr = 0.001;
 
 	vec paramVec = zeros<vec>(2);
@@ -2524,11 +2293,10 @@ void DataProcessor::regression_tests()
 	rt.printTestResult("List Mode", test_Mode());
 	rt.printTestResult("ListToVector", test_list_tocvector());
 	rt.printTestResult("Empirical CDF", test_empiricalCdf());
-	rt.printTestResult("Cost Function", test_computeCost());
+	rt.printTestResult("Linear regression", test_linearRegression());
 
 	rt.printTestResult("Weibull PDF", test_pdf_weibull());
 	rt.printTestResult("Weibull CDF", test_cdf_weibull());
-	rt.printTestResult("Gradient Descendent", test_gradientDescendent());
 
 	rt.printTestResult("Information Criterion", test_informationCriterion());
 	rt.printTestResult("Exponential PDF", test_pdf_exponential());

@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cfloat>
 #include <armadillo>
+#include <functional>
 
 //local libs
 #include "core/Defines.h"
@@ -346,52 +347,57 @@ private:
 	 */
 	vec* empiricalCdf(list<double>& empiricalData);
 
-	//feature matrix: return a matrix X(m, 2) = [1 data]. Must be freed using delete.
 	/**
-	 * @brief Creates a feature matrix for linear regression
-	 * Creates a feature matrix X(m, 2) = [1 data], for the linear regression.
-	 * Must be freed using delete.
+	 * @brief Least-squares fit of a straight line, in closed form
+	 * Fits y = theta(0) + theta(1) * x by ordinary least squares, with the
+	 * exact solution of the normal equations: one pass over the data, no
+	 * step size, no iterations, no divergence.
 	 *
-	 * @param empiricalData list<double> of the empirical data.
-	 * @return returns a pointer to the feature matrix
+	 * @param x abscissas
+	 * @param y ordinates (same size as x)
+	 * @param theta output: [intercept; slope]
+	 * @return false when the line is undefined: fewer than two points, a
+	 * constant x, or non-finite values
 	 */
-	mat* featureMatrix(list<double>& empiricalData);
+	bool linearRegression(const vec& x, const vec& y, vec& theta);
 
 	/**
-	 * @brief Creates a feature matrix for linear regression
-	 * Creates a feature matrix X(m, 2) = [1 data], for the linear regression.
-	 * Must be freed using delete.
-	 *
-	 * @param empiricalData vector vec of the empirical data.
-	 * @return returns a pointer to the feature matrix
+	 * @brief A distribution fitted by linear regression
+	 * The distribution is linearized: with t the sorted samples and F their
+	 * empirical CDF, x = h(t) and y = g(F) lie on a straight line, whose
+	 * intercept and slope give the parameters. The same regression serves
+	 * every model; a model is only its linearization, its conversion from
+	 * the line to the parameters, and its default parameters.
 	 */
-	mat* featureMatrix(const vec& empiricalData);
+	struct LinearizedModel
+	{
+		/// family name, as informationCriterion() expects it
+		std::string family;
+		/// x = h(t)
+		std::function<vec(const vec& t)> x;
+		/// y = g(F)
+		std::function<vec(const vec& F)> y;
+		/// parameters from [intercept; slope]; false if outside their domain
+		std::function<bool(const vec& theta, const vec& t, vec& params)> parameters;
+		/// parameters used when the regression or the conversion fails
+		vec defaults;
+	};
 
 	/**
-	 * @brief Compute cost of the gradient descendent function
-	 * It returns the value of the cost function for the list of parameteres
+	 * @brief Fit a linearized model and evaluate its information criteria
+	 * When the line is undefined or its parameters are invalid, the model
+	 * takes its default parameters, and the information criteria rank it
+	 * against the other models as usual.
 	 *
-	 * @param X feature matrix
-	 * @param y expected values
-	 * @param theta linear regression coeficients [theta1; theta2]
-	 * @return cost value
+	 * @param model the linearization of the distribution
+	 * @param interArrival sorted samples t
+	 * @param interArrivalCdf their empirical CDF F
+	 * @param paramVec output parameters (size 2)
+	 * @param infoCriterion output [AIC; BIC]
 	 */
-	double computeCost(const mat& X, const vec& y, const vec& theta);
-
-	/**
-	 * @brief Gradient descendent algorithm
-	 * Evaluates the gradient descendent
-	 *
-	 * @param X feature matrix
-	 * @param y
-	 * @param learning_rate
-	 * @param num_iters
-	 * @param theta
-	 * @param J_history
-	 */
-	void gradientDescendent(const mat& X, const vec& y,
-			const double learning_rate, const int num_iters, vec& theta,
-			vec& J_history);
+	void linearizedFitting(const LinearizedModel& model,
+			const vec& interArrival, const vec& interArrivalCdf,
+			vec& paramVec, vec& infoCriterion);
 
 	/**
 	 * @brief information criterion
@@ -1113,9 +1119,8 @@ private:
 	bool test_Mode();
 	bool test_list_tocvector();
 	bool test_empiricalCdf();
-	bool test_computeCost();
+	bool test_linearRegression();
 	bool test_informationCriterion();
-	bool test_gradientDescendent();
 	bool test_pdf_weibull();
 	bool test_cdf_weibull();
 	bool test_pdf_exponential();
