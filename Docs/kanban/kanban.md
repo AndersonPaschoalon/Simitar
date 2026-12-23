@@ -177,6 +177,40 @@ tan(π/2) ≈ 1,6e16. Corrigido para `0.000001`: "All fitting" passa com os par�
 
 Os desdobramentos (regressão linear uniforme, novo modelo robusto) estão em cards próprios.
 
+#### ✅🎬⚖️ Critério de término intermediário (80% pacotes / 80% tempo)
+
+Ideia do usuário (2026-12-23): regra intermediária entre `timeout` e `packet-count` (ex.: 80% dos pacotes / 80% do
+tempo).
+
+**Reformulação aprovada (2026-12-23):** a regra 80/80 não cobria o caso que importa (janela estourada com < 80% dos
+pacotes). O que fica entre os dois modos é um **limite k de extensão da janela**: o período pode durar até k vezes o
+tempo on capturado; termina ao enviar os pacotes capturados ou quando o próximo pacote cairia além do limite.
+`timeout` = k 1, `packet-count` = k ∞, `compromise` = k finito.
+
+**Concluído (2026-12-23), `dev/v0.5`:** `-c compromise` e `-k/--max-window-extension` (padrão 2). Uma regra só no
+`TinsFlow`. Resultados (seed 42 / `lgw10s` seed 7): `timeout` idêntico ao anterior (83,3%); `compromise` k = 2 dá
+83,8% (leves 100%; `pareto-ml` 27,0 → 28,2%, `weibull` 8,8 → 12,7%): o k fecha as perdas de borda dos modelos leves,
+mas não segura um sorteio de horas das caudas pesadas. Escolher k exige uma métrica (card do Hurst).
+
+#### ✅🎬📐 Regressão linear uniforme (desacoplar do modelo)
+
+Desacoplar a regressão linear dos modelos (pergunta do usuário, 2026-12-23).
+
+**Decisão (2026-12-23):** a implementação específica (gradiente descendente) nunca foi parte da contribuição;
+todos os 4 modelos por LR são uma reta depois de linearizados, então mínimos quadrados cobrem todos. Defaults: valores
+quaisquer que façam sentido; eles competem no AIC/BIC. Não regenerar os XML já existentes.
+
+**Concluído (2026-12-23), `dev/v0.5`:**
+- `linearRegression()` em forma fechada (sem passo, sem iterações, sem divergência; reporta reta indefinida) e
+  `linearizedFitting(LinearizedModel, ...)`; cada modelo é só {família, h, g, θ → parâmetros, defaults}.
+  Gradiente, função de custo e feature matrix removidos.
+- Valores esperados do "All fitting" atualizados para as retas exatas, conferidos com `numpy.polyfit` (10 dígitos).
+- Efeito no `lgw10s`: muda o modelo selecionado de 1 dos 108 fluxos (`pareto-ml` → `weibull`); análise em 204 s
+  (era 330 s).
+- **Achado:** a reta de mínimos quadrados não é o ótimo da verossimilhança. O gradiente parado cedo (partindo de θ = 0)
+  funcionava como regularização involuntária: por fluxo, o AIC da reta exata é melhor em 137 casos e pior em 87 (na
+  Cauchy, melhor em 51 de 53). Registrado no relatório, seção 3.4.
+
 ---
 
 ## 🚧 Em andamento / próximo imediato
@@ -203,43 +237,6 @@ README apontando para os sucessores, e o arquivamento no GitHub.
 
 ## 📋 Backlog
 
-#### ⬜🎬⚖️ Critério de término intermediário (80% pacotes / 80% tempo)
-
-Ideia do usuário (2026-12-23), para testar depois; **não implementar ainda**.
-
-Critério de término intermediário entre `timeout` e `packet-count` (`--flow-termination-criteria`):
-- se a janela on estourou e já saíram ≥ 80% dos pacotes do período, termina;
-- se os pacotes do período já saíram e já passou ≥ 80% do tempo on, termina.
-
-Pontos a definir: o que fazer quando a janela estoura com < 80% dos pacotes (continuar até 80%? limite de tempo
-extra?), já que é o caso das caudas pesadas, em que o modo `packet-count` não termina na prática (ver
-`TechnicalReport.md`, 4.2). Os 80% podem virar parâmetro. Avaliar com os 4 fluxos (seed 42) e o `lgw10s`, como nos
-outros dois modos.
-
-#### ⬜🎬📐 Regressão linear uniforme (desacoplar do modelo)
-
-Pergunta do usuário (2026-12-23): é factível e simples desacoplar a regressão linear do modelo, para ela ser
-uniforme em vez de uma por modelo?
-
-**Análise (2026-12-23):** sim, e é menor do que parece, porque metade já está feita.
-- A regressão já é uma só: `DataProcessor::gradientDescendent(X, y, lr, iters, theta)`, comum aos 4 modelos por LR.
-- O que cada modelo repete é o "envelope": linearizar (x = h(t), y = g(F(t))), montar `featureMatrix`, chamar a
-  regressão, converter θ nos parâmetros, cair no default se não forem reais positivos, calcular AIC/BIC. Cada um dos
-  4 (`weibullFitting`, `exponentialLrFitting`, `paretoLrFitting`, `cauchyFitting`) é uma cópia disso com 3 linhas
-  diferentes.
-- Refatoração: uma descrição por modelo {h, g, θ → parâmetros, defaults} e uma função genérica
-  `linearRegressionFit(descrição, dados)`. Sem mudar resultado nenhum; testável com o "All fitting".
-
-**Ponto para decidir:** o gradiente descendente tem passo fixo (0,01) e 1500 iterações, sem critério de
-convergência; uma regressão de 2 parâmetros tem solução fechada (mínimos quadrados, equações normais 2×2). Com ela
-não há divergência e o backtracking fica desnecessário, mas os parâmetros dos 4 modelos mudam em todo CTD (e com eles
-o ranking por AIC/BIC). Opções: (1) só a refatoração, mantendo o gradiente; (2) refatoração + backtracking no
-gradiente; (3) refatoração + solução fechada.
-
-Divergência → defaults ("eles que lutem"): já é o comportamento atual quando os parâmetros saem não positivos ou NaN
-(`isRealPositive`); falta só checar também o x0 da Cauchy e o histórico de custo (`J_history`, hoje calculado e
-ignorado).
-
 ---
 
 ## 🧊 Idea Pool
@@ -253,6 +250,19 @@ Ideia (2026-12-23): um **novo** modelo estocástico, a Cauchy estimada por estim
 
 Custo: uma função de ajuste, o nome no `StochasticModelFit`, o sorteio no `StochasticSampler` (mesma família) e o
 rótulo no XML (v1 e v2). Sem impacto nos modelos existentes.
+
+#### 🧊🎬🎯 Hurst como calibrador dos hiperparâmetros (realimentação)
+
+Ideia do usuário (2026-12-23): usar o expoente de Hurst como calibrador geral dos hiperparâmetros do gerador, por
+realimentação: ajustar em tempo real parâmetros como o k de `--max-window-extension` (ou o critério de término) para
+que o Hurst do tráfego sintético se aproxime do Hurst do trace original.
+
+Contexto: no mestrado o Hurst entrou só na validação (cap. 4 e 5 da dissertação), sem um encaixe natural no gerador.
+Hoje, k e o critério de término são escolhidos sem métrica nenhuma (`TechnicalReport.md`, seção 5 e Apêndice B).
+
+Pontos em aberto: estimador de Hurst online (janelas deslizantes, wavelets como no OpenLiTGen), qual agregado medir
+(bytes ou pacotes por intervalo, no trace inteiro ou por fluxo), a malha de controle (que parâmetro mexer, com que
+passo) e o custo dentro do gerador. Isso extrapola a ideia original do SIMITAR; avaliar se cabe aqui ou num sucessor.
 
 ---
 
