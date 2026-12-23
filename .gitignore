@@ -31,3 +31,11 @@ Docs/**/main.log
 
 # Sniffer logs
 SIMITAR/sniffer/*.log
+
+# Eclipse project files, editor swap files, build timers
+.cproject
+.project
+.settings/
+*.swp
+.test-exec_time
+.unity_time
