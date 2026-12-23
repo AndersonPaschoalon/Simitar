@@ -135,7 +135,8 @@ std::string IperfFlow::iperf_command(const time_sec& onTime,
 	const double seconds = std::max(double(onTime), IperfFlow::MIN_ON_TIME);
 	const double frameSize = double(nbytes) / double(npackets);
 	const unsigned int payload = (unsigned int) std::max(
-			double(IperfFlow::MIN_PAYLOAD), std::round(frameSize - headers));
+			double(tcp ? IperfFlow::MIN_TCP_PAYLOAD : IperfFlow::MIN_PAYLOAD),
+			std::round(frameSize - headers));
 	const double maxExtension = this->getMaxWindowExtension();
 
 	std::ostringstream command;
@@ -152,10 +153,13 @@ std::string IperfFlow::iperf_command(const time_sec& onTime,
 	}
 	if (tcp)
 	{
-		// the rate in bits per second of the ON period; Nagle off, so that
-		// the writes are not merged
-		const double bps = std::max(1.0, 8.0 * nbytes / seconds);
-		command << " --bandwidth " << (long) std::round(bps) << " --nodelay";
+		// the rate in bits per second of the ON period, with writes of the
+		// mean payload (Iperf 2.1 refuses a rate below the one of its 128 KB
+		// default buffer, and a --len above the rate in bytes per second);
+		// Nagle off, so that the writes are not merged
+		const double bps = std::max(8.0 * payload, 8.0 * nbytes / seconds);
+		command << " --len " << payload << " --bandwidth "
+				<< (long) std::round(bps) << " --nodelay";
 	}
 	else
 	{

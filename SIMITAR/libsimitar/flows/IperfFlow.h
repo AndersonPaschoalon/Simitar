@@ -76,6 +76,8 @@ private:
 	static constexpr unsigned int TCP_HEADER = 20;
 	// smallest payload given to --len: Iperf writes its own header in it
 	static constexpr unsigned int MIN_PAYLOAD = 64;
+	// smallest TCP write: Iperf 2.1.9 sends no data with a shorter --len
+	static constexpr unsigned int MIN_TCP_PAYLOAD = 92;
 	// shortest ON period, in seconds: Iperf takes --time 0 as its default, 10 s
 	static constexpr double MIN_ON_TIME = 0.001;
 
