@@ -135,24 +135,24 @@ public:
 
 private:
 
-	char _dir_workspace[CHAR_BUFFER];
-	char _dir_test[CHAR_BUFFER];
-	char _dir_xml[CHAR_BUFFER];
-	char _database_version[CHAR_BUFFER];
-	char _database_v1[CHAR_BUFFER];
-	char _database_v2[CHAR_BUFFER];
+	std::string _dir_workspace;
+	std::string _dir_test;
+	std::string _dir_xml;
+	std::string _database_version;
+	std::string _database_v1;
+	std::string _database_v2;
 	//char _test_database[CHAR_BUFFER];
-	char _test_ipmac_file[CHAR_BUFFER];
-	char _test_ctd_xml[CHAR_BUFFER];
-	char _test_ctd_xml_copy[CHAR_BUFFER];
-	char _test_ctd_xml_copy2[CHAR_BUFFER];
-	char _test_exponential_times[CHAR_BUFFER];
-	char _test_uniform_times[CHAR_BUFFER];
-	char _test_ctd_ipmac_file[CHAR_BUFFER];
-	char _version_tag[CHAR_BUFFER];
-	char _version_name[CHAR_BUFFER];
+	std::string _test_ipmac_file;
+	std::string _test_ctd_xml;
+	std::string _test_ctd_xml_copy;
+	std::string _test_ctd_xml_copy2;
+	std::string _test_exponential_times;
+	std::string _test_uniform_times;
+	std::string _test_ctd_ipmac_file;
+	std::string _version_tag;
+	std::string _version_name;
 
-	void get_env_var(char varDst[], const char varName[]);
+	void get_env_var(std::string& varDst, const char varName[]);
 
 };
 

@@ -183,7 +183,7 @@ public:
 		}
 		else if (m_modelName == PARETO_LINEAR_REGRESSION)
 		{
-			strRet = "pareto-lt";
+			strRet = "pareto-lr";
 		}
 		else if (m_modelName == PARETO_MAXIMUM_LIKEHOOD)
 		{

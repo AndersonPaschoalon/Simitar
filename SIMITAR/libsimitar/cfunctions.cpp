@@ -178,154 +178,65 @@ void charvet2type(const char *vetc, double &v)
 	sscanf(vetc, "%lf", &v);
 }
 
-void charvet2type(const char *vetc, std::list<double> &theList)
+namespace
 {
 
-//char in_cstr[CHAR_BUFFER] = "1,223,3;4 5555 6";
-	char buffer[CHAR_BUFFER];
-	double val_buffer = 0;
-
-	int buffer_conter = 0;
-	int in_conter = 0;
-	int out_conter = 0;
-
-	if (strcmp(vetc, "") == 0)
+/**
+ * Split vetc at the delimiters and parse each token with the scanf format fmt.
+ * Tokens have no length limit. When emptyMeansNone is true an empty input
+ * yields an empty list; otherwise it yields one default value, which is the
+ * historical behaviour of the integer versions.
+ */
+template<typename T>
+void parseDelimitedList(const char *vetc, std::list<T> &theList,
+		const char *fmt, bool emptyMeansNone)
+{
+	if (emptyMeansNone && vetc[0] == '\0')
 	{
 		return;
 	}
 
-	while (1)
+	std::string token;
+	T value = T();
+	for (const char *c = vetc;; c++)
 	{
-		if (delimiter(vetc[in_conter]) || (vetc[in_conter] == '\0'))
+		if (*c == '\0' || delimiter(*c))
 		{
-			buffer[buffer_conter] = '\0';
-			buffer_conter = 0;
-			sscanf(buffer, "%lf", &val_buffer);
-			theList.push_back(val_buffer);
-			out_conter++;
-			buffer[0] = '\0';
+			sscanf(token.c_str(), fmt, &value);
+			theList.push_back(value);
+			token.clear();
+			if (*c == '\0')
+			{
+				break;
+			}
 		}
 		else
 		{
-
-			buffer[buffer_conter] = vetc[in_conter];
-			buffer_conter++;
+			token += *c;
 		}
-
-		if (vetc[in_conter] == '\0')
-			break;
-		else
-			in_conter++;
 	}
+}
 
+}
+
+void charvet2type(const char *vetc, std::list<double> &theList)
+{
+	parseDelimitedList(vetc, theList, "%lf", true);
 }
 
 void charvet2type(const char *vetc, std::list<int> &theList)
 {
-
-	char buffer[CHAR_BUFFER];
-	int val_buffer = 0;
-
-	int buffer_conter = 0;
-	int in_conter = 0;
-	int out_conter = 0;
-
-	while (1)
-	{
-		if (delimiter(vetc[in_conter]) || (vetc[in_conter] == '\0'))
-		{
-			buffer[buffer_conter] = '\0';
-			buffer_conter = 0;
-			sscanf(buffer, "%d", &val_buffer);
-			theList.push_back(val_buffer);
-			out_conter++;
-			buffer[0] = '\0';
-		}
-		else
-		{
-
-			buffer[buffer_conter] = vetc[in_conter];
-			buffer_conter++;
-		}
-
-		if (vetc[in_conter] == '\0')
-			break;
-		else
-			in_conter++;
-	}
-
+	parseDelimitedList(vetc, theList, "%d", false);
 }
 
 void charvet2type(const char *vetc, std::list<long int> &theList)
 {
-
-	char buffer[CHAR_BUFFER];
-	long int val_buffer = 0;
-
-	int buffer_conter = 0;
-	int in_conter = 0;
-	int out_conter = 0;
-
-	while (1)
-	{
-		if (delimiter(vetc[in_conter]) || (vetc[in_conter] == '\0'))
-		{
-			buffer[buffer_conter] = '\0';
-			buffer_conter = 0;
-			sscanf(buffer, "%ld", &val_buffer);
-			theList.push_back(val_buffer);
-			out_conter++;
-			buffer[0] = '\0';
-		}
-		else
-		{
-
-			buffer[buffer_conter] = vetc[in_conter];
-			buffer_conter++;
-		}
-
-		if (vetc[in_conter] == '\0')
-			break;
-		else
-			in_conter++;
-	}
-
+	parseDelimitedList(vetc, theList, "%ld", false);
 }
 
 void charvet2type(const char *vetc, std::list<uint> &theList)
 {
-
-	char buffer[CHAR_BUFFER];
-	int val_buffer = 0;
-
-	int buffer_conter = 0;
-	int in_conter = 0;
-	int out_conter = 0;
-
-	while (1)
-	{
-		if (delimiter(vetc[in_conter]) || (vetc[in_conter] == '\0'))
-		{
-			buffer[buffer_conter] = '\0';
-			buffer_conter = 0;
-			sscanf(buffer, "%d", &val_buffer);
-			theList.push_back(unsigned(val_buffer));
-			out_conter++;
-			buffer[0] = '\0';
-		}
-		else
-		{
-
-			buffer[buffer_conter] = vetc[in_conter];
-			buffer_conter++;
-		}
-
-		if (vetc[in_conter] == '\0')
-			break;
-		else
-			in_conter++;
-	}
-
+	parseDelimitedList(vetc, theList, "%u", false);
 }
 
 void charvet2type(const char *vetc, std::vector<long int> &theVector)

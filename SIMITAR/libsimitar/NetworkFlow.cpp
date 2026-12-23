@@ -86,16 +86,8 @@ void NetworkFlow::setTimeScale(time_scale theTimeScale)
 
 NetworkFlow::~NetworkFlow()
 {
-
-	ptr_interArrivalModelList->clear();
-
-	ptr_session_onTimes->clear();
-	ptr_session_offTimes->clear();
-	ptr_session_nBytes->clear();
-	ptr_session_nPackets->clear();
-
-	ptr_psMode1->clear();
-	ptr_psMode2->clear();
+	// The pointers stay NULL until the setters run, and deleting NULL is a
+	// no-op, so no clear() is needed (calling it on NULL was undefined).
 
 	/// interarrival data structs
 	delete ptr_interArrivalModelList;

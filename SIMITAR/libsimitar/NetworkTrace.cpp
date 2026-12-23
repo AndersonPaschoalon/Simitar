@@ -59,7 +59,7 @@ const char * NetworkTrace::LABEL_NKBYTES = "n_kbytes";
 
 // Trace Object
 const char * NetworkTrace::LABEL_TRACE = "TRACE";
-const char * NetworkTrace::LABEL_TRACE_NAME = "trace_name ";
+const char * NetworkTrace::LABEL_TRACE_NAME = "trace_name";
 const char * NetworkTrace::LABEL_CAPTURE_DATE = "capture_date";
 const char * NetworkTrace::LABEL_COMMENTARIES = "comment";
 const char * NetworkTrace::LABEL_TRAFFIC_ENGINE = "tg"; // TODO - DEPRECATED
@@ -163,6 +163,14 @@ NetworkTrace::NetworkTrace(const string& fileName,
 
 	// Find our root node
 	root_node = doc.first_node(LABEL_TRACE);
+	if (root_node == NULL)
+	{
+		PLOG_ERROR << ERRORMSG_BAD_VALUE << "File " << fileName
+							<< " has no <" << LABEL_TRACE << "> root node: it "
+							<< "does not exist or is a Compact Trace Descriptor"
+							<< " in the other format (see CDT_V2 in Defines.h).";
+		exit(ERROR_BAD_VALUE);
+	}
 
 	info_tracename = root_node->first_attribute(LABEL_TRACE_NAME)->value();
 	info_commentaries = root_node->first_attribute(LABEL_COMMENTARIES)->value();
@@ -419,410 +427,222 @@ int NetworkTrace::writeToFile(void) const
 	return returnFlag;
 }
 
+namespace
+{
+
+/**
+ * Format a single value with a printf-style format, without a fixed-size
+ * buffer: the output grows as needed (huge doubles such as 1e300 printed with
+ * "%.15f" have more than 300 characters).
+ */
+template<typename T>
+std::string formatValue(const char* fmt, T value)
+{
+	int n = std::snprintf(nullptr, 0, fmt, value);
+	if (n <= 0)
+	{
+		return std::string();
+	}
+	std::string out(static_cast<size_t>(n), '\0');
+	std::snprintf(&out[0], static_cast<size_t>(n) + 1, fmt, value);
+	return out;
+}
+
+/**
+ * Comma-separated list of values, each one formatted with fmt.
+ */
+template<typename T>
+std::string joinValues(const std::vector<T>& values, const char* fmt)
+{
+	std::string out;
+	for (size_t k = 0; k < values.size(); k++)
+	{
+		if (k > 0)
+		{
+			out += ",";
+		}
+		out += formatValue(fmt, values[k]);
+	}
+	return out;
+}
+
+}
+
 int NetworkTrace::writeToFile(const std::string& fileName) const
 {
 	PLOG_DEBUG << "writeToFile:" << fileName;
-	unsigned int nPsM1Fittings = 3;
-	unsigned int nPsM2Fittings = 3;
-	unsigned int nFittings = 0;
 	unsigned int nFlows = getNumberOfFlows();
-	unsigned int i = 0;
-	unsigned int j = 0;
-	char tracename[CHAR_BUFFER] = "";
-	char capdate[CHAR_BUFFER] = "";
-	char commentaries[CHAR_BUFFER] = "";
-	char charfileName[CHAR_BUFFER] = "";
-	char numberFlows[CHAR_BUFFER] = "";
-	flowData* fd = NULL;
-	Protocol proto;
-	StochasticModelFit sf;
 
+	// rapidxml stores pointers to the strings it receives, so every value is
+	// copied into the document's own memory pool, which lives as long as the
+	// document and has no size limit.
 	xml_document<> doc;
+	auto poolStr = [&doc](const std::string& s)
+	{
+		return doc.allocate_string(s.c_str(), s.size() + 1);
+	};
+	auto addAttr = [&doc, &poolStr](xml_node<>* node, const char* name,
+			const std::string& value)
+	{
+		node->append_attribute(doc.allocate_attribute(name, poolStr(value)));
+	};
+	auto addModel = [&doc, &addAttr](xml_node<>* parent,
+			const StochasticModelFit& sf, const char* paramFmt)
+	{
+		xml_node<>* model = doc.allocate_node(node_element,
+				LABEL_STOCHASTIC_MODEL);
+		addAttr(model, LABEL_STOCHASTIC_MODEL_NAME, sf.strModelName());
+		addAttr(model, LABEL_AIC, formatValue("%f", sf.aic()));
+		addAttr(model, LABEL_BIC, formatValue("%f", sf.bic()));
+		addAttr(model, LABEL_PARAM1, formatValue(paramFmt, sf.param1()));
+		addAttr(model, LABEL_PARAM2, formatValue(paramFmt, sf.param2()));
+		parent->append_node(model);
+	};
+
 	xml_node<>* decl = doc.allocate_node(node_declaration);
 	decl->append_attribute(doc.allocate_attribute("version", "1.0"));
 	decl->append_attribute(doc.allocate_attribute("encoding", "utf-8"));
 	doc.append_node(decl);
 
 	xml_node<>* trace = doc.allocate_node(node_element, LABEL_TRACE);
-
-	string2charvet(info_tracename, tracename);
-	trace->append_attribute(
-			doc.allocate_attribute(LABEL_TRACE_NAME, tracename));
-
-	string2charvet(info_captureDate, capdate);
-	trace->append_attribute(
-			doc.allocate_attribute(LABEL_CAPTURE_DATE, capdate));
-
-	string2charvet(info_commentaries, commentaries);
-	trace->append_attribute(
-			doc.allocate_attribute(LABEL_COMMENTARIES, commentaries));
-
-	sprintf(numberFlows, "%d", nFlows);
-	trace->append_attribute(
-			doc.allocate_attribute(LABEL_NUMBER_OF_FLOWS, numberFlows));
-
+	addAttr(trace, LABEL_TRACE_NAME, info_tracename);
+	addAttr(trace, LABEL_CAPTURE_DATE, info_captureDate);
+	addAttr(trace, LABEL_COMMENTARIES, info_commentaries);
+	addAttr(trace, LABEL_NUMBER_OF_FLOWS, formatValue("%u", nFlows));
 	doc.append_node(trace);
 
-	// Allocate values
-	fd = new flowData[nFlows];
-	for (i = 0; i < nFlows; i++)
+	for (unsigned int i = 0; i < nFlows; i++)
 	{
-		nFittings = networkFlow[i]->getNumberOfInterdepertureTimeModels();
-		fd[i].interPkt = new modelData[nFittings];
-		fd[i].n_interPktModels = nFittings;
-
-		nPsM1Fittings = networkFlow[i]->getNumberOfPsMode1Models();
-		nPsM2Fittings = networkFlow[i]->getNumberOfPsMode2Models();
-
-		fd[i].psMode1 = new modelData[nPsM1Fittings];
-		fd[i].psMode2 = new modelData[nPsM2Fittings];
-		fd[i].n_psM1Models = nPsM1Fittings;
-		fd[i].n_psM2Models = nPsM2Fittings;
-
-	}
-
-	for (i = 0; i < nFlows; i++)
-	{
-		//flow
-		sprintf(fd[i].flow_start_delay, "%f",
-				networkFlow[i]->getFlowStartDelay());
-		sprintf(fd[i].flow_duration, "%f", networkFlow[i]->getFlowDuration());
-		sprintf(fd[i].flow_ds_byte, "%d", networkFlow[i]->getFlowDsByte());
-		sprintf(fd[i].flow_nkbytes, "%ld", networkFlow[i]->getNumberOfKbytes());
-		sprintf(fd[i].flow_npackets, "%ld",
-				networkFlow[i]->getNumberOfPackets());
-
-		// Link layer
-		Protocol(networkFlow[i]->getLinkProtocol()).get(fd[i].link_p);
-		string2charvet(networkFlow[i]->getMacSrcAddr(), fd[i].mac_src);
-		string2charvet(networkFlow[i]->getMacDstAddr(), fd[i].mac_dst);
-
-		// Network layer
-		Protocol(networkFlow[i]->getNetworkProtocol()).get(fd[i].net_p);
-		string2charvet(networkFlow[i]->getNetworkSrcAddr(), fd[i].net_addrsrc);
-		string2charvet(networkFlow[i]->getNetworkDstAddr(), fd[i].net_addrdst);
-		sprintf(fd[i].net_ttl, "%d", networkFlow[i]->getNetworkTtl());
-
-		// Transport layer
-		Protocol(networkFlow[i]->getTransportProtocol()).get(fd[i].trans_p);
-		sprintf(fd[i].trans_psrc, "%d", networkFlow[i]->getTransportSrcPort());
-		sprintf(fd[i].trans_pdst, "%d", networkFlow[i]->getTransportDstPort());
-		if (networkFlow[i]->getTransportProtocol() == PROTOCOL__SCTP)
-		{
-			sprintf(fd[i].trans_sctpid, "%d",
-					networkFlow[i]->getTransportSctpAssociationId());
-			sprintf(fd[i].trans_sctpmax, "%d",
-					networkFlow[i]->getTransportSctpMaxStreams());
-		}
-		else
-		{
-			fd[i].trans_sctpid[0] = '\0';
-			fd[i].trans_sctpmax[0] = '\0';
-		}
-
-		// Application layer
-		Protocol(networkFlow[i]->getApplicationProtocol()).get(fd[i].app_p);
-
-		// Inter deperture times
-		nFittings = networkFlow[i]->getNumberOfInterdepertureTimeModels();
-
-		//MESSER_DEBUG("nFittings=%d, fd[%d].n_interPktModels=%d  @<%s, %s>",
-		//		nFittings, i, fd[i].n_interPktModels);
-
-		for (j = 0; j < nFittings; j++)
-		{
-			sf = networkFlow[i]->getInterDepertureTimeModel(j);
-			sf.strModelName(fd[i].interPkt[j].name);
-			sprintf(fd[i].interPkt[j].aic, "%f", sf.aic());
-			sprintf(fd[i].interPkt[j].bic, "%f", sf.bic());
-			sprintf(fd[i].interPkt[j].param1, "%.15f", sf.param1());
-			sprintf(fd[i].interPkt[j].param2, "%.15f", sf.param2());
-		}
-
-		vector2str(*networkFlow[i]->getSessionOnVector(),
-				fd[i].session_OnTimes);
-		vector2str(*networkFlow[i]->getSessionOffVector(),
-				fd[i].session_OffTimes);
-
-		vector2str(*networkFlow[i]->getSessionOnBytesVector(),
-				fd[i].session_nBytes);
-		vector2str(*networkFlow[i]->getSessionOnPacketsVector(),
-				fd[i].session_nPackets);
-
-		//Packet size mode1
-		nPsM1Fittings = networkFlow[i]->getNumberOfPsMode1Models();
-
-		for (j = 0; j < nPsM1Fittings; j++)
-		{
-			sf = networkFlow[i]->getPacketSizeModelMode1(j);
-			sf.strModelName(fd[i].psMode1[j].name);
-			sprintf(fd[i].psMode1[j].aic, "%f", sf.aic());
-			sprintf(fd[i].psMode1[j].bic, "%f", sf.bic());
-			sprintf(fd[i].psMode1[j].param1, "%f", sf.param1());
-			sprintf(fd[i].psMode1[j].param2, "%f", sf.param2());
-		}
-		sprintf(fd[i].psMode1_Nkbytes, "%ld",
-				networkFlow[i]->getNkbytesMode1());
-		sprintf(fd[i].psMode1_Npackets, "%ld",
-				networkFlow[i]->getNpacketsMode1());
-		sprintf(fd[i].psMode2_Nkbytes, "%ld",
-				networkFlow[i]->getNkbytesMode2());
-		sprintf(fd[i].psMode2_Npackets, "%ld",
-				networkFlow[i]->getNpacketsMode2());
-
-		//Packet size mode 2
-		nPsM2Fittings = networkFlow[i]->getNumberOfPsMode2Models();
-		for (j = 0; j < nPsM2Fittings; j++)
-		{
-			sf = networkFlow[i]->getPacketSizeModelMode2(j);
-			sf.strModelName(fd[i].psMode2[j].name);
-			sprintf(fd[i].psMode2[j].aic, "%f", sf.aic());
-			sprintf(fd[i].psMode2[j].bic, "%f", sf.bic());
-			sprintf(fd[i].psMode2[j].param1, "%f", sf.param1());
-			sprintf(fd[i].psMode2[j].param2, "%f", sf.param2());
-		}
-		sprintf(fd[i].psMode2_Nkbytes, "%ld",
-				networkFlow[i]->getNkbytesMode2());
-		sprintf(fd[i].psMode2_Npackets, "%ld",
-				networkFlow[i]->getNpacketsMode2());
-		sprintf(fd[i].psMode2_Nkbytes, "%ld",
-				networkFlow[i]->getNkbytesMode2());
-		sprintf(fd[i].psMode2_Npackets, "%ld",
-				networkFlow[i]->getNpacketsMode2());
-
-		//Reset data structure conters
-		networkFlow[i]->resetCounters();
-
-	}
-
-	for (i = 0; i < nFlows; i++)
-	{
+		NetworkFlow* nf = networkFlow[i];
 		xml_node<>* flow = doc.allocate_node(node_element, LABEL_FLOW);
 
 		// flow
-		flow->append_attribute(
-				doc.allocate_attribute(LABEL_FLOW_START_DELAY,
-						fd[i].flow_start_delay));
-		flow->append_attribute(
-				doc.allocate_attribute(LABEL_FLOW_DURATION,
-						fd[i].flow_duration));
-		flow->append_attribute(
-				doc.allocate_attribute(LABEL_FLOW_DS_BYTE, fd[i].flow_ds_byte));
-		flow->append_attribute(
-				doc.allocate_attribute(LABEL_FLOW_NUMBER_KBYTES,
-						fd[i].flow_nkbytes));
-		flow->append_attribute(
-				doc.allocate_attribute(LABEL_FLOW_NUMBER_PACKETS,
-						fd[i].flow_npackets));
+		addAttr(flow, LABEL_FLOW_START_DELAY,
+				formatValue("%f", nf->getFlowStartDelay()));
+		addAttr(flow, LABEL_FLOW_DURATION,
+				formatValue("%f", nf->getFlowDuration()));
+		addAttr(flow, LABEL_FLOW_DS_BYTE, formatValue("%u", nf->getFlowDsByte()));
+		addAttr(flow, LABEL_FLOW_NUMBER_KBYTES,
+				formatValue("%ld", nf->getNumberOfKbytes()));
+		addAttr(flow, LABEL_FLOW_NUMBER_PACKETS,
+				formatValue("%ld", nf->getNumberOfPackets()));
 
-		//Link layer
+		// Link layer
 		xml_node<>* link_layer = doc.allocate_node(node_element,
 				LABEL_LINK_LAYER);
 		flow->append_node(link_layer);
+		link_layer->value(poolStr(Protocol(nf->getLinkProtocol()).str()));
+		addAttr(link_layer, LABEL_MAC_SRC, nf->getMacSrcAddr());
+		addAttr(link_layer, LABEL_MAC_DST, nf->getMacDstAddr());
 
-		link_layer->value(fd[i].link_p);
-		link_layer->append_attribute(
-				doc.allocate_attribute(LABEL_MAC_SRC, fd[i].mac_src));
-		link_layer->append_attribute(
-				doc.allocate_attribute(LABEL_MAC_DST, fd[i].mac_dst));
-
-		//Network layer
+		// Network layer
 		xml_node<>* network_layer = doc.allocate_node(node_element,
 				LABEL_NETWORK_LAYER);
 		flow->append_node(network_layer);
-		network_layer->value(fd[i].net_p);
-		network_layer->append_attribute(
-				doc.allocate_attribute(LABEL_SRC_IP, fd[i].net_addrsrc));
-		network_layer->append_attribute(
-				doc.allocate_attribute(LABEL_DST_IP, fd[i].net_addrdst));
-		network_layer->append_attribute(
-				doc.allocate_attribute(LABEL_TTL, fd[i].net_ttl));
+		network_layer->value(poolStr(Protocol(nf->getNetworkProtocol()).str()));
+		addAttr(network_layer, LABEL_SRC_IP, nf->getNetworkSrcAddr());
+		addAttr(network_layer, LABEL_DST_IP, nf->getNetworkDstAddr());
+		addAttr(network_layer, LABEL_TTL, formatValue("%u", nf->getNetworkTtl()));
 
-		//Tranport layer
+		// Transport layer
 		xml_node<>* transport_layer = doc.allocate_node(node_element,
 				LABEL_TRANSPORT_LAYER);
 		flow->append_node(transport_layer);
-		transport_layer->value(fd[i].trans_p);
-		transport_layer->append_attribute(
-				doc.allocate_attribute(LABEL_DSTPORT, fd[i].trans_pdst));
-		transport_layer->append_attribute(
-				doc.allocate_attribute(LABEL_SRCPORT, fd[i].trans_psrc));
-
-		if (networkFlow[i]->getTransportProtocol() == PROTOCOL__SCTP)
+		transport_layer->value(
+				poolStr(Protocol(nf->getTransportProtocol()).str()));
+		addAttr(transport_layer, LABEL_DSTPORT,
+				formatValue("%u", nf->getTransportDstPort()));
+		addAttr(transport_layer, LABEL_SRCPORT,
+				formatValue("%u", nf->getTransportSrcPort()));
+		if (nf->getTransportProtocol() == PROTOCOL__SCTP)
 		{
-			network_layer->append_attribute(
-					doc.allocate_attribute(LABEL_SCTP_ASSOCIATION_ID,
-							fd[i].trans_sctpid));
-			network_layer->append_attribute(
-					doc.allocate_attribute(LABEL_SCTP_MAX_STREAMS,
-							fd[i].trans_sctpmax));
+			addAttr(network_layer, LABEL_SCTP_ASSOCIATION_ID,
+					formatValue("%u", nf->getTransportSctpAssociationId()));
+			addAttr(network_layer, LABEL_SCTP_MAX_STREAMS,
+					formatValue("%u", nf->getTransportSctpMaxStreams()));
 		}
 
 		// Application layer
 		xml_node<>* application_layer = doc.allocate_node(node_element,
 				LABEL_APPLICATION_LAYER);
 		flow->append_node(application_layer);
-		application_layer->value(fd[i].app_p);
+		application_layer->value(
+				poolStr(Protocol(nf->getApplicationProtocol()).str()));
 
-		// Inter packet time
+		// Inter packet times
 		xml_node<>* interPacketTimes = doc.allocate_node(node_element,
 				LABEL_INTERPACKETTIMES);
-
-		nFittings = networkFlow[i]->getNumberOfInterdepertureTimeModels();
-		for (j = 0; j < nFittings; j++)
+		unsigned int nFittings = nf->getNumberOfInterdepertureTimeModels();
+		for (unsigned int j = 0; j < nFittings; j++)
 		{
-
-			xml_node<>* stochastic_model = doc.allocate_node(node_element,
-					LABEL_STOCHASTIC_MODEL);
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_STOCHASTIC_MODEL_NAME,
-							fd[i].interPkt[j].name));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_AIC, fd[i].interPkt[j].aic));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_BIC, fd[i].interPkt[j].bic));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM1,
-							fd[i].interPkt[j].param1));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM2,
-							fd[i].interPkt[j].param2));
-
-			interPacketTimes->append_node(stochastic_model);
+			addModel(interPacketTimes, nf->getInterDepertureTimeModel(j),
+					"%.15f");
 		}
 		flow->append_node(interPacketTimes);
 
-		// Session Times
+		// Session times
 		xml_node<>* sessionOnOffTimes = doc.allocate_node(node_element,
 				LABEL_SESSION);
-		sessionOnOffTimes->append_attribute(
-				doc.allocate_attribute(LABEL_SESSION_ON,
-						fd[i].session_OnTimes));
-		sessionOnOffTimes->append_attribute(
-				doc.allocate_attribute(LABEL_SESSION_OFF,
-						fd[i].session_OffTimes));
-
-		sessionOnOffTimes->append_attribute(
-				doc.allocate_attribute(LABEL_SESSION_NPACKETS,
-						fd[i].session_nPackets));
-		sessionOnOffTimes->append_attribute(
-				doc.allocate_attribute(LABEL_SESSION_NBYTES,
-						fd[i].session_nBytes));
-
+		addAttr(sessionOnOffTimes, LABEL_SESSION_ON,
+				joinValues(*nf->getSessionOnVector(), "%.8f"));
+		addAttr(sessionOnOffTimes, LABEL_SESSION_OFF,
+				joinValues(*nf->getSessionOffVector(), "%.8f"));
+		addAttr(sessionOnOffTimes, LABEL_SESSION_NPACKETS,
+				joinValues(*nf->getSessionOnPacketsVector(), "%u"));
+		addAttr(sessionOnOffTimes, LABEL_SESSION_NBYTES,
+				joinValues(*nf->getSessionOnBytesVector(), "%u"));
 		flow->append_node(sessionOnOffTimes);
 
-		//Packet Size models
+		// Packet size models
 		xml_node<>* packetSizes = doc.allocate_node(node_element,
 				LABEL_PACKETSIZES);
 		flow->append_node(packetSizes);
+		addAttr(packetSizes, LABEL_NPACKETS,
+				formatValue("%ld", nf->getNumberOfPackets()));
+		addAttr(packetSizes, LABEL_NKBYTES,
+				formatValue("%ld", nf->getNumberOfKbytes()));
 
-		packetSizes->append_attribute(
-				doc.allocate_attribute(LABEL_NPACKETS, fd[i].flow_npackets));
-		packetSizes->append_attribute(
-				doc.allocate_attribute(LABEL_NKBYTES, fd[i].flow_nkbytes));
-
-		//Packet sizes mode 1
+		// Packet sizes mode 1
 		xml_node<>* packetSizeMode1 = doc.allocate_node(node_element,
 				LABEL_PSMODE1);
 		packetSizes->append_node(packetSizeMode1);
-		packetSizeMode1->append_attribute(
-				doc.allocate_attribute(LABEL_NPACKETS, fd[i].psMode1_Npackets));
-		packetSizeMode1->append_attribute(
-				doc.allocate_attribute(LABEL_NKBYTES, fd[i].psMode1_Nkbytes));
-		nPsM1Fittings = networkFlow[i]->getNumberOfPsMode1Models();
-		for (j = 0; j < nPsM1Fittings; j++)
+		addAttr(packetSizeMode1, LABEL_NPACKETS,
+				formatValue("%ld", nf->getNpacketsMode1()));
+		addAttr(packetSizeMode1, LABEL_NKBYTES,
+				formatValue("%ld", nf->getNkbytesMode1()));
+		unsigned int nPsM1Fittings = nf->getNumberOfPsMode1Models();
+		for (unsigned int j = 0; j < nPsM1Fittings; j++)
 		{
-			xml_node<>* stochastic_model = doc.allocate_node(node_element,
-					LABEL_STOCHASTIC_MODEL);
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_STOCHASTIC_MODEL_NAME,
-							fd[i].psMode1[j].name));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_AIC, fd[i].psMode1[j].aic));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_BIC, fd[i].psMode1[j].bic));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM1,
-							fd[i].psMode1[j].param1));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM2,
-							fd[i].psMode1[j].param2));
-
-			packetSizeMode1->append_node(stochastic_model);
+			addModel(packetSizeMode1, nf->getPacketSizeModelMode1(j), "%f");
 		}
 
-		//Packet sizes mode 2
+		// Packet sizes mode 2
 		xml_node<>* packetSizeMode2 = doc.allocate_node(node_element,
 				LABEL_PSMODE2);
 		packetSizes->append_node(packetSizeMode2);
-
-		packetSizeMode2->append_attribute(
-				doc.allocate_attribute(LABEL_NPACKETS, fd[i].psMode2_Npackets));
-		packetSizeMode2->append_attribute(
-				doc.allocate_attribute(LABEL_NKBYTES, fd[i].psMode2_Nkbytes));
-
-		nPsM2Fittings = networkFlow[i]->getNumberOfPsMode2Models();
-		for (j = 0; j < nPsM2Fittings; j++)
+		addAttr(packetSizeMode2, LABEL_NPACKETS,
+				formatValue("%ld", nf->getNpacketsMode2()));
+		addAttr(packetSizeMode2, LABEL_NKBYTES,
+				formatValue("%ld", nf->getNkbytesMode2()));
+		unsigned int nPsM2Fittings = nf->getNumberOfPsMode2Models();
+		for (unsigned int j = 0; j < nPsM2Fittings; j++)
 		{
-			xml_node<>* stochastic_model = doc.allocate_node(node_element,
-					LABEL_STOCHASTIC_MODEL);
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_STOCHASTIC_MODEL_NAME,
-							fd[i].psMode2[j].name));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_AIC, fd[i].psMode2[j].aic));
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_BIC, fd[i].psMode2[j].bic));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM1,
-							fd[i].psMode2[j].param1));
-
-			stochastic_model->append_attribute(
-					doc.allocate_attribute(LABEL_PARAM2,
-							fd[i].psMode2[j].param2));
-
-			packetSizeMode2->append_node(stochastic_model);
+			addModel(packetSizeMode2, nf->getPacketSizeModelMode2(j), "%f");
 		}
+
+		// Reset data structure counters
+		nf->resetCounters();
+
 		trace->append_node(flow);
 	}
 
-	// Convert doc to string if needed
-	std::string xml_as_string;
-	rapidxml::print(std::back_inserter(xml_as_string), doc);
-
 	// Save to file
-	string2charvet(fileName, charfileName);
-	std::ofstream file_stored(charfileName);
+	std::ofstream file_stored(fileName.c_str());
 	file_stored << doc;
 	file_stored.close();
 	doc.clear();
 
-	PLOG_DEBUG << "Free memory allocated";
-	//Free memory allocated
-	for (i = 0; i < nFlows; i++)
-	{
-		delete[] fd[i].interPkt;
-		fd[i].interPkt = NULL;
-
-		delete[] fd[i].psMode1;
-		fd[i].psMode1 = NULL;
-		delete[] fd[i].psMode2;
-		fd[i].psMode2 = NULL;
-	}
-	delete[] fd;
-	fd = NULL;
-	PLOG_DEBUG << "Memory was freed successfully!";
-
 	return (0);
-
 }
 
 long int NetworkTrace::getNumberOfFlows() const

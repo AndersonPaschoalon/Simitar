@@ -36,7 +36,10 @@ typedef enum
 #define CHAR_HUGE_BUFFER 10000
 #define MEGA_POWER 1000000
 // version of XML Compact trace description
-#define CDT_V2 1
+// Compact Trace Descriptor format. The default (v1) uses descriptive XML
+// labels and reads every descriptor in data/xml/. Define CDT_V2 to write and
+// read the compact labels (v2), introduced for the paper experiments.
+//#define CDT_V2 1
 
 
 /**

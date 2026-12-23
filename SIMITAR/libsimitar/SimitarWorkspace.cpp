@@ -37,11 +37,11 @@ SimitarWorkspace::~SimitarWorkspace()
 	// Nothing to do
 }
 
-void SimitarWorkspace::get_env_var(char varDst[], const char varName[])
+void SimitarWorkspace::get_env_var(std::string& varDst, const char varName[])
 {
 	if (const char* env_p = std::getenv(varName))
 	{
-		strcpy(varDst, env_p);
+		varDst = env_p;
 	}
 	else
 	{
