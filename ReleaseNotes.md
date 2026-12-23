@@ -14,7 +14,9 @@ regression, distorted since 2017, are fixed and exact, and the analyzer
 has six new candidate models. The Iperf and D-ITG engines follow the
 "on" periods of the descriptor. The library is organized in namespaces,
 with a uniform code style, and the repository no longer versions build
-outputs. The
+outputs. A container built from the installation guide
+(`SIMITAR/tests/docker/`) checks the installation and runs every
+component on a clean host. The
 decisions and measurements are in
 `Docs/technical-report/TechnicalReport.md`; the release names are in
 `Docs/Releases.md`. Known issues: with heavy-tailed fits whose shape is
@@ -52,8 +54,9 @@ releases are listed on the GitHub releases page.
   directory, and adds `build/bin/` to the `PATH`. It no longer exports the
   stale dependency lists.
 - **Python with uv.** `SIMITAR/pyproject.toml` and `uv.lock` manage the
-  sniffer: `uv run sniffer/sniffer-cli.py`. It runs on Python 3.12, and
-  asks for root privilege only for live captures.
+  sniffer: `uv run sniffer/sniffer-cli.py`. It requires Python 3.10 to
+  3.13 (PyShark 0.6 does not run on 3.14), and asks for root privilege
+  only for live captures.
 - **Namespaces.** The library is split into `core/` (`simitar::core`),
   `statistics/` (`simitar::statistics`: the stochastic models, their
   fitting in the new class `ModelFitter`, and the sampler), `flows/`
@@ -117,6 +120,11 @@ releases are listed on the GitHub releases page.
   the chains of conditionals on the model in `StochasticModelFit`,
   `StochasticSampler`, `ModelFitter` and `DitgFlow`. Draws are unchanged
   for a given seed.
+- `SIMITAR/tests/docker/`: a `Dockerfile` that follows the installation
+  guide on a clean Ubuntu 24.04, and `engines-check.sh`, which runs the
+  analyzer, the three engines under the three termination criteria, and
+  the round trip through the sniffer, on the loopback interface of the
+  container.
 - `Docs/technical-report/TechnicalReport.md`: the technical report of this
   refactoring. `Docs/Releases.md`: the releases and their lemurs.
 
@@ -160,7 +168,19 @@ releases are listed on the GitHub releases page.
 - Iperf engine: `--num` received a number of packets but counts bytes;
   `--bind` used the captured source address and the destination port;
   `--ttl`, which applies only to multicast, and a repeated `--nodelay`
-  were removed; the packet rate is given only to UDP flows.
+  were removed; the packet rate is given only to UDP flows. Iperf 2.1.9
+  refused the TCP commands (its 128 KB default write exceeded one second
+  of a slow flow) or sent no data (writes below 92 bytes): TCP flows now
+  write the mean payload, at least 92 bytes.
+- The sniffer read no packet under Python 3.14 or later, which uv chooses
+  on a clean host; `requires-python` is now below 3.14.
+- The sniffer printed its help and exited with status 0 on any error,
+  and a failed or empty capture left in the database a trace without
+  packets, on which the analyzer aborts. Errors now exit with a nonzero
+  status, a missing pcap file is reported, and such traces are removed.
+- The libtins engine aborted on descriptors with empty IP addresses
+  (`Tins::invalid_address`); it now uses the unspecified address, with a
+  warning.
 - The fixture of the unit test "Read and Write to the XML" had an
   attribute the descriptor no longer writes.
 - `popen2` checks the result of `pipe()`.

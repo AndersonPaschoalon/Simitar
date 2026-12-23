@@ -76,7 +76,8 @@ down, and the repository holds no absolute path of any machine.
 Our contributions are the following:
 
 - a build from a fresh clone with CMake and uv, with the system packages
-  listed in one file (Section 3.2);
+  listed in one file (Section 3.2), checked in a clean container
+  (Section 4.7);
 - the fix of the buffer overflows that crashed the trace analyzer on
   large traces, with an analysis of their root cause, and of two defects
   that distorted the fits by linear regression (Section 3.3);
@@ -247,8 +248,17 @@ plotting libraries of the validation scripts in a separate group, and
 `uv.lock` pins their versions. `uv run sniffer/sniffer-cli.py` creates the
 environment on its first run. Two changes were needed for Python 3.12:
 `collections.MutableSet` became `collections.abc.MutableSet`, and an
-invalid escape sequence in a docstring was fixed. The sniffer now asks
-for root privilege only for live captures, not to read a pcap file.
+invalid escape sequence in a docstring was fixed. PyShark 0.6, its latest
+release, uses interfaces of `asyncio` that Python 3.14 removed (the event
+loop created on demand, the child watchers): on a clean host, where uv
+chose Python 3.15, the sniffer read no packet (Section 4.7).
+`requires-python` is now bounded below 3.14. The sniffer now asks
+for root privilege only for live captures, not to read a pcap file. It
+used to catch every exception of its commands, print its help, and exit
+with status 0, and a failed capture left in the database a trace without
+packets, on which the analyzer aborts. It now reports the error with a
+nonzero status, checks that the pcap file exists, and removes the trace
+when the capture fails or reads no packet.
 tshark remains a system dependency, since PyShark runs it.
 
 **Repository.** We removed the build outputs, the IDE metadata, the
@@ -700,7 +710,14 @@ TCP flows. The engine now gives UDP flows the packet rate and the mean
 payload of the period (`--len`), and TCP flows its rate in bits per
 second; it ends the period at its duration (`--time`) under `timeout`, or
 at its bytes (`--num`) otherwise, with `timeout(1)` enforcing the limit k
-of `compromise`, since Iperf cannot stop at whichever comes first. Both
+of `compromise`, since Iperf cannot stop at whichever comes first. On a
+clean host (Section 4.7), Iperf 2.1.9 refused the commands of the TCP
+flows: it rejects a write length (`--len`) larger than the rate in bytes
+per second, and its default, 128 KB, exceeds one second of a slow flow.
+We also measured that it sends no data in a TCP test whose write length
+is below 92 bytes, the size of its own test header. TCP flows now write
+the mean payload of the period, at least 92 bytes, at a rate of at least
+one write per second. Both
 engines run their commands through one function that copies the output
 line by line, without the fixed buffers of 2048 bytes they used.
 
@@ -840,7 +857,7 @@ mean of 20.05 ms and a standard deviation of 0.82 ms. The two heavy-tailed
 flows sent too few packets to be fitted (fewer than `--min-pkts`), and the
 analyzer gives them the constant model.
 
-### 4.6 The D-ITG engine
+### 4.6 The D-ITG and Iperf engines
 
 We ran the D-ITG engine on the two traces of the repository with UDP and
 TCP flows, `arboc3` (19 flows, 36 packets) and `http-chunked-gzip` (2
@@ -855,13 +872,56 @@ on the interleaving of the flows. The server of the engine now restarts
 `ITGRecv` when it exits, and the engine sent 26 packets under `timeout`
 and 28 under `packet-count`; the rest belong to flows that started while
 `ITGRecv` restarted. Two runs with the same seed produced the same
-commands. The Iperf engine compiles, but we did not run it: Iperf was not
-installed on the host of these measurements (Appendix B).
+commands.
+
+We ran the Iperf engine, with Iperf 2.1.9, in the container of Section
+4.7, where the D-ITG engine sent the 28 packets of `http-chunked-gzip`
+under each criterion, and 25 to 28 of the 28 packets of the `arboc`
+descriptor of the repository: 9 TCP flows with 11 packets, and 3 UDP
+flows and 2 without transport layer, sent as UDP, with 17.
+The Iperf engine sent 32 TCP segments with data for the 28 packets of
+`http-chunked-gzip`, under each criterion. With `arboc`, it sent 20 to 30
+TCP segments for the 11 TCP packets, and 17 to 27 datagrams for the 17
+UDP packets. Iperf paces a rate, not inter-departure times: it makes at least
+two writes in each TCP test, and ends each UDP test with datagrams of
+negative sequence number, repeated until the server reports, which we
+did not count. The Iperf engine thus reproduces the volume and the rate
+of each "on" period, not its packets one by one.
+
+### 4.7 A clean installation
+
+To check the installation guide, we built a container of Ubuntu 24.04
+with only git, curl, sudo, and a regular user, and followed in it Steps 1
+to 6 of the README: clone, system packages, uv, build, workspace
+variables, and unit tests. The files are in `SIMITAR/tests/docker/`:
+`Dockerfile` clones a branch from GitHub, and thus checks what was
+pushed, not the local tree; `engines-check.sh` runs, on the loopback
+interface of the container, the analyzer, the three engines under the
+three termination criteria with two descriptors, and the round trip of
+the libtins capture through the sniffer and the analyzer. The build
+configured the four engines without warnings, and the 33 unit tests
+passed. The check found four defects that our development host had
+hidden, all fixed:
+
+- uv chose Python 3.15, under which PyShark reads nothing (Section 3.2);
+  the host had an environment of Python 3.12;
+- the sniffer reported success when it failed, and left a trace without
+  packets in the database (Section 3.2);
+- Iperf 2.1.9 refused the TCP commands, or sent no data (Section 3.8);
+  Iperf was not installed on the host;
+- the libtins engine aborted on the `arboc` descriptor of 2017, whose
+  flows without addresses have empty IP strings (`Tins::invalid_address`);
+  such an address is now replaced with the unspecified one, with a
+  warning.
+
+With these fixes, every run ended with status 0. The libtins engine sent
+the 28 packets of each descriptor under each criterion, and the round
+trip recovered the two flows of 14 packets of `http-chunked-gzip`.
 
 ## 5 Conclusion
 
 SIMITAR builds again from a fresh clone, with CMake, uv, and a list of
-system packages; its analyzer processes the largest trace of the
+system packages, as a clean container confirms; its analyzer processes the largest trace of the
 repository; and its libtins engine, for the first time, generates traffic
 from the models the analyzer selects. With a light-tailed model, the
 generated intervals have the mean and the variability of the model, and
@@ -966,7 +1026,14 @@ the "on" period and the limit k in the commands (`-t`, `-z`; `--time`,
 `-C`; the options by distribution family, with gamma and exponential;
 the bounded loop over the models; the mean payload as packet size; the
 seed of `ITGSend`; the restart of `ITGRecv`; the removal of `--bind`,
-`--ttl`, and the repeated `--nodelay`; `DummyFlow::runCommand`.
+`--ttl`, and the repeated `--nodelay`; `DummyFlow::runCommand`; the
+write length of the TCP flows of Iperf.
+
+**A.10 Clean installation.** `SIMITAR/tests/docker/` (`Dockerfile`,
+`engines-check.sh`); `requires-python` below 3.14; the errors of the
+sniffer reported with a nonzero status, the pcap file checked, failed or
+empty captures removed from the database; invalid addresses replaced with
+the unspecified one in the libtins engine (`TinsFlow::validAddress`).
 
 **A.8 Dependencies: third_party.** plog and rapidxml versioned as sources
 in `SIMITAR/third_party/`, with their licenses and origin; the rest of
@@ -1002,9 +1069,16 @@ address them.
    does not check that the requested position exists in the list.
 5. **Speed of the analyzer** on traces with thousands of flows
    (Section 4.4), not profiled.
-6. **Iperf and D-ITG engines.** The Iperf engine was compiled but not
-   run (Section 4.6). D-ITG has no option for the lognormal model, nor
+6. **Iperf and D-ITG engines.** D-ITG has no option for the lognormal model, nor
    for the two modes of the packet sizes: it sends the mean payload of
    each period. `ITGRecv` 2.8.1 aborts on some errors of one flow; the
    engine restarts it, but the flows that start meanwhile are lost. The
-   inter-departure times of Iperf are its own, not those of the models.
+   inter-departure times of Iperf are its own, not those of the models,
+   and it adds packets of its own protocol to each test (Section 4.6).
+   PyShark 0.6 does not run on Python 3.14 or later; the sniffer is
+   bounded below 3.14 until PyShark is updated or replaced.
+7. **Analyzer on a missing or empty trace.** The analyzer aborts
+   (`std::logic_error`) when the trace is not in the database or has no
+   packets, as four traces of `data/db/trace.db` (`arboc2`, `bigF`,
+   `hootot`, `nathan`). The sniffer no longer creates such traces, but
+   the analyzer should report them.

@@ -70,10 +70,22 @@ source data/config/simitar-workspace-config.sh
 ```
 
 **Step 6 — Check the installation** with the unit tests, and create the
-environment of the sniffer (`uv run` creates it on its first execution):
+environment of the sniffer (`uv run` creates it on its first execution,
+with Python 3.10 to 3.13: PyShark does not run on 3.14 or later):
 ```bash
 unity-tests
 uv run sniffer/sniffer-cli.py --help
+```
+
+**Checking a clean installation.** `tests/docker/Dockerfile` follows the
+steps above on a fresh Ubuntu 24.04, from a branch cloned from GitHub,
+and `tests/docker/engines-check.sh` then runs the analyzer, the three
+engines, and the sniffer on the loopback interface of the container:
+```bash
+cd tests/docker
+docker build -t simitar-check --build-arg BRANCH=master .
+docker run --rm --cap-add NET_ADMIN --cap-add NET_RAW simitar-check \
+    bash tests/docker/engines-check.sh
 ```
 
 **Privileges.** The `tins` engine sends raw frames, which requires root
@@ -318,7 +330,8 @@ source data/config/simitar-workspace-config.sh
 - `pcaps/`: pcap files.
 - `simitar-gen/`: the traffic generator application.
 - `sniffer/`: the sniffer component (Python).
-- `tests/`: the unit (`unity/`) and integration (`integration/`) tests.
+- `tests/`: the unit (`unity/`) and integration (`integration/`) tests,
+  and the check of a clean installation in a container (`docker/`).
 - `trace-analyzer/`: the Trace Analyzer application.
 
 ## 7. COMPACT TRACE DESCRIPTOR VERSION 2 - CDTv2
