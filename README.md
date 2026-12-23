@@ -15,12 +15,16 @@ Currently it is supporting:
 
 ## Docs
 
-Directory of Articles, Thesis, References,Software documentation, and Figures
+Directory of Articles, Thesis, References,Software documentation, and Figures.
+The closing refactoring (v0.5.0.0) is described in
+[`Docs/technical-report/TechnicalReport.md`](Docs/technical-report/TechnicalReport.md),
+the release history in [`ReleaseNotes.md`](ReleaseNotes.md), and the
+lemur that names each release in [`Docs/Releases.md`](Docs/Releases.md).
 
 
 ## SIMITAR
 
-SIMITAR software
+SIMITAR software; build and usage in [`SIMITAR/README.md`](SIMITAR/README.md).
 
 
 ## Tests

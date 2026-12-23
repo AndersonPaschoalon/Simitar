@@ -1,0 +1,146 @@
+# SIMITAR release notes
+
+## Version [v0.5.0.0](https://github.com/AndersonPaschoalon/Simitar/releases/tag/v0.5.0.0) — *Eulemur sanfordi*
+
+#### Summary
+
+The closing refactoring of SIMITAR. The project builds again on a current
+Linux host, with CMake for the C++ components, uv for the sniffer, and the
+system packages listed in `SIMITAR/apt-packages.txt`. The trace analyzer
+no longer crashes on large traces, and the libtins engine of the
+generator, for the first time, draws its inter-packet times and packet
+sizes from the models the analyzer selects. The library is organized in
+namespaces, and the repository no longer versions build outputs. The
+decisions and measurements are in
+`Docs/technical-report/TechnicalReport.md`; the release names are in
+`Docs/Releases.md`. Known issues: heavy-tailed fits with a shape below
+one (`pareto-ml`, `weibull`) send far fewer packets than captured; the
+Cauchy fit diverges in the unit test "All fitting"; only the D-ITG engine
+reads the `.ms.xml` descriptors correctly, so the other engines must use
+the `.sec.xml` ones. The release has not been tagged yet. Earlier
+releases are listed on the GitHub releases page.
+
+#### Major changes
+
+- None.
+
+#### Minor changes
+
+- **Build with CMake.** `SIMITAR/CMakeLists.txt` replaces `build.py`, the
+  Makefiles, `data/config/dependences-install.sh` and the links of `bin/`:
+  `cmake -S . -B build && cmake --build build -j`, with the executables in
+  `build/bin/`. The system packages are listed in `apt-packages.txt`
+  (`xargs -a apt-packages.txt sudo apt-get install -y`); plog and
+  rapidxml come from `deps/`, and tclap from the system or from
+  `FetchContent`.
+- **Version in one place.** `project(VERSION 0.5.0.0)` and the version
+  name in `CMakeLists.txt` generate `utils/Version.h`; the workspace
+  script no longer exports `SIMITAR_VERSION_TAG` and
+  `SIMITAR_VERSION_NAME`.
+- **Workspace script.** `data/config/simitar-workspace-config.sh` derives
+  the workspace from its own location, so it can be sourced from any
+  directory, and adds `build/bin/` to the `PATH`. It no longer exports the
+  stale dependency lists.
+- **Python with uv.** `SIMITAR/pyproject.toml` and `uv.lock` manage the
+  sniffer: `uv run sniffer/sniffer-cli.py`. It runs on Python 3.12, and
+  asks for root privilege only for live captures.
+- **Namespaces.** The library is split into `core/` (`simitar::core`),
+  `flows/` (`simitar::flows`), `db/` (`simitar::db`) and `utils/`
+  (`simitar::utils`); includes name the folder, e.g.
+  `"core/NetworkTrace.h"`.
+- **libtins engine driven by the models.** In each "on" period, the
+  engine draws the interval of each packet from the selected inter-packet
+  model and its size from the packet-size models, waits with `select()`
+  followed by polling of a monotonic clock, shifts the window by its own
+  delays, and stops at the end of the window, logging the packets sent
+  against the packets expected. It used to send the packets of the whole
+  flow at once, in every period, with a fixed size.
+- **`simitar-gen -s/--seed <n>`.** Each flow derives its own seed from
+  it, so a run can be repeated; without it, the seed comes from the
+  operating system and is logged.
+- **CTD format v1 by default.** The compact format (v2) is now the CMake
+  option `-DSIMITAR_CDT_V2=ON`, off by default, so that the descriptors of
+  `data/xml/` can be read again.
+
+#### Features
+
+- The packet-size models are sorted by the chosen criterion (AIC or
+  BIC), as the inter-packet models already were.
+- New classes `core::StochasticSampler` and `utils::PreciseTimer`; the
+  dummy engine also waits with `PreciseTimer`.
+- `Docs/technical-report/TechnicalReport.md`: the technical report of this
+  refactoring. `Docs/Releases.md`: the releases and their lemurs.
+
+#### Fixes
+
+- The trace analyzer aborted with `buffer overflow detected` on large
+  traces (for instance `lgw10s`): `NetworkTrace::writeToFile` formatted
+  values into fixed-size buffers. It now sizes every string and allocates
+  it in the XML document.
+- The trace analyzer aborted with `stack smashing detected` on flows with
+  more than about 90 on/off periods: `calcOnOff` filled a fixed buffer for
+  a debug message that was no longer printed.
+- The workspace paths were limited to 120 characters; they are now
+  `std::string`.
+- The linear-regression Pareto model was written as `pareto-lt` in one
+  path; it is `pareto-lr`.
+- The v2 label `trace_name` had a trailing space; the reader now stops
+  with a clear message when the file does not match its format.
+- `~NetworkFlow` no longer calls `clear()` on lists that were never
+  allocated.
+- The libtins engine no longer opens unused layer-3 sockets, which failed
+  for IPv6 over UDP, and its frames have the drawn size (libtins padded
+  small frames, which made them 18 bytes short).
+- The dummy engine's polling mode read an uninitialized start time.
+- The fixture of the unit test "Read and Write to the XML" had an
+  attribute the descriptor no longer writes.
+- `popen2` checks the result of `pipe()`.
+- Build outputs, Python caches, IDE metadata and LaTeX intermediates are
+  no longer versioned (history not rewritten).
+
+----
+
+## Template for new entries
+
+The rules of this file (version numbers, sections, layout) are in the
+release notes style of our projects. A new version copies the template
+below to the top of the file.
+
+```markdown
+## Version [vX.Y.Z.W](link-to-the-tag)
+
+#### Summary
+
+One short paragraph: what this release is about. Known issues, if any.
+
+#### Major changes
+
+- Changes listed here increment X.
+- From v1 on: changes that break the API or the behavior.
+- The v1 milestone: the release that sets the API and the behavior in
+  stone ("this is already a stable application"). It moves the version
+  from v0.* to v1.
+
+#### Minor changes
+
+- Changes listed here increment Y.
+- Business-level changes that required internal refactoring.
+- New API parameters that keep backward compatibility.
+- Any API change before v1: in a v0.* version, an API change increments
+  Y, not X.
+
+#### Features
+
+- Changes listed here increment Z.
+- New functionality or improvements that require no refactoring.
+
+#### Fixes
+
+- Changes listed here increment W.
+- No new feature, behavior or business logic: only fixes to something
+  that is broken, or might break. A fix may still require refactoring.
+```
+
+A section with no changes keeps its heading and lists `None.`. The newest
+version is always at the top, previous entries are never removed, and
+entries are separated by `----`.

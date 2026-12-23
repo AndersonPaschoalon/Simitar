@@ -1,0 +1,578 @@
+<!--
+Technical report of the 2026 closing refactoring of SIMITAR (v0.5.0.0),
+written in Markdown for a later LaTeX pass, following the template of the
+OpenLiTGen and Swing technical reports.
+
+Citation convention: works are cited by their key in references.bib,
+written as (`key`). Converting to LaTeX is a direct replace of each
+(`key`) by \cite{key}. The References section lists every cited key with
+the text we expect LaTeX to render for it.
+-->
+
+# Closing SIMITAR: repairing the modeling pipeline and driving the libtins generator with stochastic models
+
+Anderson Agondi dos Santos Paschoalon
+
+---
+
+**Abstract** — SIMITAR is a flow-oriented traffic generator: a sniffer
+stores the packets of a capture in a database, a trace analyzer fits
+stochastic models to each flow and writes them to an XML file, the Compact
+Trace Descriptor, and a generator recreates the traffic with one thread
+per flow. Its last version dates from 2019; on a current Linux host it
+did not build, its analyzer crashed on large traces, and its libtins
+engine, the only one that crafts packets directly, ignored the models it
+was given. This report describes the refactoring that closes the project.
+We replaced the build with CMake and the Python setup with uv, fixed the
+buffer overflows of the analyzer, organized the library into namespaces,
+and rewrote the libtins engine so that each "on" period draws its
+inter-packet times and packet sizes from the fitted models, with a
+reproducible seed and a timer that combines `select()` with polling. On a
+10-second capture of 3351 flows, the generator runs every flow to the end
+and sends 83.3% of the captured packets: more than 98% for the light-tailed
+models, and much less for the heavy-tailed fits with a shape parameter
+below one, whose draws exceed the "on" window. We also assess the
+modeling of the "on" and "off" periods, which the code accommodates
+without structural changes but which our traces cannot support
+statistically.
+
+**Keywords** — traffic generation, stochastic traffic models, libtins,
+software maintenance, information criteria, ON/OFF model.
+
+---
+
+## 1 Introduction
+
+SIMITAR (`paschoalon-masters-thesis`, `simitar`) generates synthetic
+traffic that mimics a captured one, flow by flow. Its novelty, published
+in (`aic-bic-inter-packet-models`), is the automated choice of the
+inter-packet time model of each flow through information criteria (AIC
+and BIC), among several candidate families fitted by different methods.
+The project was the subject of a master's thesis and was then left as a
+prototype, with two features never implemented: a libtins engine that
+uses the fitted models, and a stochastic model of the "on" and "off"
+periods of each flow.
+
+Since then, two successors took over parts of its goals: OpenLiTGen, an
+implementation of the hierarchical LiTGen model
+(`litgen-lightweight-traffic-generator`), and a GAN-based generator. Before
+archiving SIMITAR, we wanted it in a state that anyone can build, run, and
+read, and in which its central idea, generating traffic from the selected
+models, works end to end. We set ourselves the same rules as in the
+refactoring of Swing: we do not change the modeling, every change fixes a
+defect or completes an unfinished feature, every decision is written
+down, and the repository holds no absolute path of any machine.
+
+Our contributions are the following:
+
+- a build from a fresh clone with CMake and uv, with the system packages
+  listed in one file (Section 3.2);
+- the fix of the buffer overflows that crashed the trace analyzer on
+  large traces, with an analysis of their root cause (Section 3.3);
+- a library organized in namespaces that separate the modeling, the
+  generator engines, the database, and the utilities (Section 3.4);
+- a libtins engine driven by the stochastic models, with a reproducible
+  seed and an accurate timer (Section 3.5);
+- an assessment of the modeling of the "on" and "off" periods
+  (Section 3.6);
+- measurements of the analyzer and the generator on the traces of the
+  repository (Section 4).
+
+Section 2 summarizes SIMITAR and its state before this work. Section 3
+describes the changes, Section 4 the measurements, and Section 5
+concludes. Appendix A lists every change against the previous version,
+and Appendix B the known limitations we leave open.
+
+## 2 Background
+
+### 2.1 SIMITAR
+
+SIMITAR has four components (`paschoalon-masters-thesis`):
+
+1. a **sniffer**, written in Python on top of PyShark (`pyshark-pypi`),
+   which reads a pcap file or a live capture and stores the traces, flows,
+   and packets in a SQLite database;
+2. the **database**, `data/db/trace.db`;
+3. the **trace analyzer**, in C++ with Armadillo, which reads one trace of
+   the database and writes its Compact Trace Descriptor (CTD), an XML file
+   with one entry per flow;
+4. the **generator**, `simitar-gen`, which reads a CTD and starts one
+   thread per flow, each one using an engine: a dummy engine that only
+   prints, Iperf (`iperf`), D-ITG (`d-itg-website`), or libtins
+   (`libtins`), a C++ library that crafts and sends raw frames.
+
+For each flow, the CTD stores its protocols, addresses and ports, its
+"on" and "off" periods, its inter-packet time models, and its packet
+size models. The analyzer splits each flow into "on" periods whenever
+the gap between two packets exceeds `--min-off` (30 s by default) and
+stores the empirical durations. It fits the inter-packet times with the
+families of Table 2.1, ranks them by AIC or BIC (`--criterion`), and
+stores all of them in order: the first one is the selected model. The
+packet sizes are split into two modes, at or below 500 bytes and above,
+and each mode is fitted separately (`aic-bic-inter-packet-models`).
+
+**Table 2.1 — Inter-packet time models of the CTD, as the analyzer
+fits them, and the meaning of their parameters.**
+
+| Model | Fit | `param1` | `param2` |
+|---|---|---|---|
+| `weibull` | linear regression | shape α | scale β |
+| `normal` | moments | mean μ | standard deviation σ |
+| `exponential-me`, `exponential-lr` | mean, linear regression | rate λ | — |
+| `pareto-ml`, `pareto-lr` | maximum likelihood, linear regression | shape α | scale x_m |
+| `cauchy` | linear regression (gradient descent) | scale γ | location x_0 |
+| `constant` | mean | value | — |
+| `single-packet`, `no-model` | — | — | — |
+
+### 2.2 State of the code before this work
+
+We started from the last commit of the main branch (2019). On Linux Mint
+22.2 (Ubuntu 24.04 base) with gcc 13.3, we found the following:
+
+- **Build.** `build.py` installed packages with `sudo apt-get`, copied
+  headers into `/usr/include`, and imported the Python module `imp`,
+  removed in Python 3.12. The Makefiles assumed those copies, and `bin/`
+  held symbolic links to the absolute paths of the author's machine.
+- **Repository.** It versioned build outputs: object files, the static
+  library, executables, Python caches, and 429 files of Eclipse
+  metadata.
+- **Analyzer.** It aborted with `buffer overflow detected` on the largest
+  trace of the database (`lgw10s`, 3351 flows), and in the millisecond
+  pass of the `skype` trace. A branch, `bugfix/pcap-overflow`, had moved
+  the lists of the analyzer from the stack to the heap, but did not find
+  the cause.
+- **CTD format.** The main branch had enabled `CDT_V2`, a compact XML
+  format with one-letter labels introduced for the paper experiments.
+  With it, the generator could not read any CTD of `data/xml/`, all
+  written with the original labels; one label of the new format also had
+  a trailing space (`"trace_name "`).
+- **libtins engine.** The engine ignored the models. In each "on" period,
+  it sent the total number of packets of the whole flow, at once, all
+  with the same size (the first parameter of the first model of each
+  mode), with no interval between them. A flow with k "on" periods thus
+  sent k times its captured packets, as fast as possible.
+
+## 3 Methodology and Implementation
+
+### 3.1 Principles
+
+We kept every modeling algorithm of the analyzer: the CTD it writes on
+the traces of the repository is the same, byte for byte, before and after
+this work, except for the fixes of Section 3.3. The only part we rewrote
+is the libtins engine, whose design was never finished. The version, now
+`0.5.0.0`, is declared once, in `SIMITAR/CMakeLists.txt`.
+
+### 3.2 Build and dependencies
+
+**C++ components.** `SIMITAR/CMakeLists.txt` replaces `build.py` and the
+Makefiles. It builds the static library `simitar`, the applications
+`trace-analyzer` and `simitar-gen`, and the test programs, all in
+`build/bin/`:
+
+```bash
+xargs -a apt-packages.txt sudo apt-get install -y
+cmake -S . -B build && cmake --build build -j
+```
+
+The system libraries (SQLite, Armadillo, libtins) are found with
+`find_package` or `find_path`; when one is missing, the configuration
+stops and names the package to install. The file `apt-packages.txt`
+lists every system package, one per line, so that one command installs
+them. The header-only dependencies need no installation: plog and
+rapidxml are extracted from the archives already versioned in `deps/`
+into the build folder, and tclap comes from the system package when
+present, or is otherwise downloaded with `FetchContent`, with its hash
+checked. This is the arrangement we chose for every project in this
+workspace: uv for Python, CMake for C++, and a list of system packages
+(a declarative environment manager such as pixi is left for a later
+evaluation).
+
+The version and its name are set in `project(... VERSION ...)`, and
+CMake generates `utils/Version.h` from them; the applications print it
+with `--version`. The workspace script,
+`data/config/simitar-workspace-config.sh`, now derives the workspace from
+its own location instead of the current directory, and adds `build/bin/`
+to the `PATH`. The compact format of the CTD became a CMake option,
+`-DSIMITAR_CDT_V2=ON`, off by default (Section 3.3).
+
+**Python.** The sniffer is managed by uv: `SIMITAR/pyproject.toml`
+declares its dependencies (PyShark, NumPy, fnvhash, termcolor), with the
+plotting libraries of the validation scripts in a separate group, and
+`uv.lock` pins their versions. `uv run sniffer/sniffer-cli.py` creates the
+environment on its first run. Two changes were needed for Python 3.12:
+`collections.MutableSet` became `collections.abc.MutableSet`, and an
+invalid escape sequence in a docstring was fixed. The sniffer now asks
+for root privilege only for live captures, not to read a pcap file.
+tshark remains a system dependency, since PyShark runs it.
+
+**Repository.** We removed the build outputs, the IDE metadata, the
+Python caches, and the LaTeX intermediates from version control, and
+listed them in `.gitignore`. We did not rewrite the history.
+
+### 3.3 Buffer overflows of the analyzer
+
+The analyzer writes the CTD in `NetworkTrace::writeToFile`. The original
+function formatted every value with `sprintf` into fixed-size `char`
+arrays (120 bytes for a single value, 1000 bytes for a list), kept in two
+structures, `flowData` and
+`modelData`, and passed pointers to them to rapidxml. Two kinds of value
+did not fit: the lists of "on" and "off" times, joined into one string,
+which grow with the number of periods of a flow, and numbers printed with
+`%f`, whose length grows with their magnitude (a value of `1e+300` printed
+with `%f` takes more than 300 characters). The compiler of the
+distribution enables `_FORTIFY_SOURCE`, which turns the overflow into the abort we observed.
+The overflow depends on the values of a flow, not on the amount of
+memory, which explains why the branch `bugfix/pcap-overflow`, which moved
+large lists of the analyzer from the stack to the heap, did not fix it.
+
+We rewrote the function. Each value is formatted by a helper that asks
+`snprintf` for the required length first, and the strings are allocated
+in the memory pool of the rapidxml document, which owns them until the
+file is written. The two structures were removed. The same pattern was
+applied to the parsing of the lists read back from the XML, now one
+template, `parseDelimitedList`, and to the workspace settings, whose
+paths were also `char[120]` and overflowed with long paths; they are now
+`std::string`. The output formats were kept (`%.15f` for the parameters
+of the inter-packet models, `%f` for the sizes, `%.8f` for the "on" and
+"off" times), so that the new CTD is identical to the old one wherever
+the old one was written.
+
+The rewrite exposed a latent defect: the name of the linear-regression
+Pareto model was written as `pareto-lt`, a typo of `pareto-lr`, in one of
+the two paths that produce it. We fixed it, and the CTD of the `skype`
+trace is now byte for byte identical to the one of the original code. We
+also reverted the default format to the original labels (v1), as the
+author had already done in a later branch, fixed the trailing space of
+the v2 label, and made the reader exit with a clear message when the root
+element of the file does not match the format it was built for. Finally,
+the destructor of `NetworkFlow` no longer calls `clear()` on lists that
+may never have been allocated, and the packet-size models are sorted by
+the chosen criterion, as the inter-packet models already were.
+
+A review of the remaining fixed buffers found one more overflow on the
+same data. The three variants of `DataProcessor::calcOnOff` joined the
+list of "on" and "off" times into a stack array of 1000 bytes, only for a
+debug message that had been commented out. A flow with more than about 90
+periods overflowed it: the `skype` trace analyzed with `--min-off 0.05`,
+which gives 113 periods to one flow, aborted with `stack smashing
+detected`. We removed the dead lines; with them gone, the same run
+completes, and the default runs write the same CTD.
+
+### 3.4 Namespaces
+
+The 38 source files of the library were in one folder. They are now in
+four, each with its own namespace inside `simitar`:
+
+- `core/` (`simitar::core`): the business logic, that is, the CTD
+  (`NetworkTrace`, `NetworkFlow`), the modeling (`DataProcessor`,
+  `StochasticModelFit`), the sampler of Section 3.5, and `Protocol`;
+  `Defines.h` holds the common types in `simitar` itself;
+- `flows/` (`simitar::flows`): the engines (`DummyFlow`, `IperfFlow`,
+  `DitgFlow`, `TinsFlow`) and the factory that creates them;
+- `db/` (`simitar::db`): the access to the SQLite database;
+- `utils/` (`simitar::utils`): helper functions, CSV files, logging
+  macros, regression-test helpers, the timer of Section 3.5, and the
+  workspace settings.
+
+The includes name the folder (`#include "core/NetworkTrace.h"`). The move
+did not change the behavior: the CTD written by the analyzer and the
+packets sent by the generator, with the same seed, are identical before
+and after it.
+
+### 3.5 The libtins engine
+
+**Flow of control.** The thread of each flow runs the loop of
+`DummyFlow::flowStart`, shared by every engine: it waits for the start
+delay of the flow, then alternates between an "on" period, in which it
+calls the engine, and an "off" period, in which it sleeps. The engine
+receives the duration of the period and the number of packets captured in
+it. We kept this loop and rewrote only what the libtins engine does in a
+period, `TinsFlow::flowGenerate`:
+
+1. build the frame once: Ethernet, IPv4 or IPv6, TCP, UDP, ICMP, or
+   ICMPv6, with the addresses, ports, and TTL of the flow, and an empty
+   payload;
+2. set the end of the window to the duration of the period, plus a
+   tolerance of 1 ms;
+3. for each packet, draw its size and its interval, wait until its
+   departure time, and send it; stop when the number of packets of the
+   period is reached or when the next departure falls outside the window;
+4. wait until the end of the window, so that the "off" period starts at
+   the right time.
+
+**Drawing the values.** The new class `StochasticSampler` draws a value
+from a `StochasticModelFit`, with the parameter conventions of Table 2.1.
+The interval comes from the first inter-packet model of the flow, the one
+the criterion selected. The size first chooses a mode, with the
+probability of each mode in the capture, and then draws from the first
+model of that mode, clamped to the range of the mode (1 to 500 bytes, and
+501 to 1514). The normal and Cauchy distributions are truncated at zero by
+rejection, with up to 64 attempts. The drawn size is the size of the
+frame, as captured; the payload is the size minus the sum of the headers
+of each layer. We could not take the size of the built frame as the size
+of the headers, because libtins pads an Ethernet frame to its minimum of
+60 bytes, which made every small frame 18 bytes shorter than drawn.
+
+**Reproducibility.** The sampler uses a Mersenne Twister of 64 bits.
+`simitar-gen --seed <n>` sets a base seed, and each flow derives its own
+from the base seed and its position in the trace with the SplitMix64
+mixing function, so that the flows draw independent sequences and the result
+does not depend on the order in which the threads run. Without `--seed`,
+the base seed comes from the operating system, and the generator logs it,
+so that any run can be repeated.
+
+**Timing.** `sleep` is not accurate for intervals of a few
+microseconds: the kernel may wake the thread much later than asked. The
+new class `PreciseTimer` waits until an absolute time of the monotonic
+clock in two steps: it blocks in `select()` until 200 µs before the
+target, and then polls the clock until the target. The first step frees
+the processor during long intervals, the second gives the accuracy of
+the clock to the last microseconds. The departure times are absolute
+(the previous departure plus the interval), so the errors do not
+accumulate. The dummy engine, which only prints, uses the same timer.
+
+**The cost of drawing and sending.** Drawing a value and sending a frame
+take time. When a packet leaves later than its departure time, we do not
+compress the next intervals to catch up: we shift the departure time and
+the end of the window by the delay. The "on" period thus lasts longer
+than captured, by the time the host spent working, and every interval
+keeps the drawn value.
+
+**Fewer packets than captured: an accepted loss.** The models describe
+the inter-packet times of the whole flow, not of a single "on" period.
+In a short period, the drawn intervals may add up to more than its
+duration before the captured number of packets is reached. We chose not
+to force them in: the window ends at the duration of the period
+(extended as above), the remaining packets are not sent, and the engine
+logs how many packets it sent out of how many were expected. The
+comparison with the window is made in seconds, as a floating-point
+number, before converting to a clock duration: a draw from a heavy tail
+may exceed the range of the clock type, and the conversion itself clamps
+the value for the same reason. The 1 ms tolerance of the window exists
+because of the constant model: its n intervals add up exactly to the
+duration of the period, and rounding errors made its last packet fall
+just outside the window (Section 4.2).
+
+**Two removals.** The engine no longer opens layer-3 sockets, which it
+did not use and which failed for IPv6 over UDP ("The provided socket type
+is invalid"); every frame is sent at layer 2. The server mode of the
+libtins engine remains empty: libtins writes frames to the interface and
+needs no receiver.
+
+### 3.6 The "on" and "off" periods
+
+The second unfinished feature is a stochastic model of the "on" and
+"off" periods of each flow, in place of the replay of the captured
+durations. We assessed it without implementing it.
+
+The code accommodates it without structural changes. The fitting
+function of the inter-packet times, `DataProcessor::fitModelsInterArrival`,
+takes any list of values, and the analyzer already computes the lists of
+"on" and "off" durations. `NetworkFlow` stores lists of models in the same
+way for the inter-packet times, and the CTD already reserves labels for
+these models (`inter_file_times`, `inter_session_times`). In the
+generator, the loop of `DummyFlow::flowStart` would draw the durations
+instead of reading the next captured one. Two decisions would remain:
+when a flow stops (today, at the end of its captured periods; with
+models, at its captured duration), and how many packets each period
+holds (with models, the window of Section 3.5 is enough, with no limit on
+the number of packets).
+
+The data, however, do not support it. The analyzer fits a model only to
+a list of at least 30 values (`--min-pkts`); below that, it falls back to
+the constant model, that is, the mean. Table 3.1 counts the flows with at
+least 30 "on" periods in the traces of the database.
+
+**Table 3.1 — Flows with enough "on" periods for a fit, per trace, with
+the default cut (`--min-off` = 30 s) and with a cut of 1 s.**
+
+| Trace | Duration | Flows | ≥ 30 periods (30 s) | ≥ 30 periods (1 s) | Most periods (1 s) |
+|---|---|---|---|---|---|
+| `lgw10s` | 10 s | 3351 | 0 | 0 | 7 |
+| `skype` | 323 s | 168 | 0 | 4 | 59 |
+| the other six | ≤ 11 s | ≤ 19 | 0 | 0 | 5 |
+
+With the default cut, no flow can be fitted, and the model of every flow
+would be the mean of its periods, which carries less information than the
+replay. We therefore kept the replay. A future implementation would need
+either much longer captures, or a model per class of flow (for instance,
+per application or port) fitted on the periods of many flows, as LiTGen
+does for its sessions (`litgen-lightweight-traffic-generator`); the
+generator could then compare both strategies, as OpenLiTGen does with its
+memoryless test.
+
+## 4 Results
+
+### 4.1 Setup
+
+We ran every measurement on one host: Linux Mint 22.2, gcc 13.3, CMake
+3.28, libtins 4.5, Armadillo 12.6.7, on an AMD Ryzen 5 2400G with 8
+logical processors. The generator sent its frames on the loopback
+interface of a user and network namespace (`unshare -rn`), which grants
+the privilege to send raw frames without root, and `tcpdump` captured
+them in the same namespace. The traces are those of `data/db/trace.db`.
+
+### 4.2 The libtins engine, flow by flow
+
+We built a CTD of four flows of 10 s each, one per kind of model, and
+generated it with seed 42 (Table 4.1). The run is reproducible: the same
+seed gives the same counts, before and after the namespace refactoring
+and with the CMake build.
+
+**Table 4.1 — Four flows with seed 42: packets sent out of the number in
+the CTD, and the mean inter-packet time of the generated traffic against
+the mean of the model.**
+
+| Flow | Selected model | Sent / expected | Mean interval (generated / model) | Coefficient of variation |
+|---|---|---|---|---|
+| UDP | exponential | 794 / 802 | 12.65 ms / 12.46 ms | 1.03 |
+| UDP | normal | 498 / 500 | 20.06 ms / 20.00 ms | 0.04 |
+| TCP | Pareto (ML), α = 0.19 | 4 / 367 | — | — |
+| TCP | Weibull, shape 0.12 | 22 / 190 | — | — |
+
+The light-tailed models are reproduced: the mean interval is within 2%
+of the model, and the coefficient of variation is that of the family
+(1 for the exponential). The heavy-tailed fits send few packets. A
+Pareto distribution with α ≤ 1 has an infinite mean, and a Weibull with a
+shape of 0.12 has a mean nearly two million times its median: a few draws
+exceed the whole window, which then ends. This is the accepted loss of
+Section 3.5, but its size shows a limit of the selection itself: the
+maximum-likelihood fit chosen by the criterion matches the shape of the
+distribution, not its mean, the same lesson we drew from OpenLiTGen.
+
+The constant model motivated the tolerance of the window: before it,
+the flows of the `lgw10s` trace with a constant model sent 86.7% of their
+packets, the last one of each period falling outside the window by a
+rounding error; with 1 ms, they send 98.4%.
+
+### 4.3 The whole `lgw10s` trace
+
+We then generated the CTD of the `lgw10s` trace, 3351 flows over 10 s,
+with seed 7. Every flow ran to its end, with no error, in about 10 s.
+Table 4.2 groups the flows by the selected inter-packet model.
+
+**Table 4.2 — `lgw10s`, seed 7: packets sent out of the captured packets,
+per selected inter-packet model.**
+
+| Selected model | Packets sent |
+|---|---|
+| `single-packet` | 100% |
+| `normal` | 99.7% |
+| `exponential-me` | 99.7% |
+| `constant` | 98.4% |
+| `pareto-ml` (59 flows) | 27.0% |
+| `weibull` (10 flows) | 8.8% |
+| **all flows** | **83.3%** |
+
+The loss is concentrated in the 69 flows with heavy-tailed fits.
+
+### 4.4 The analyzer
+
+The analyzer completes the `lgw10s` trace, on which the original code
+aborted, in 5 min 30 s with a peak memory of 34 MB, and the `skype` trace
+in 0.2 s. The time of `lgw10s` grows with its number of flows; we did not
+profile it. On the traces the original code could process, the CTD is
+identical to the one it wrote (Section 3.3).
+
+### 4.5 Tests
+
+The unit tests pass, except "All fitting", which already failed before
+this work: the gradient descent of the Cauchy fit diverges on the test
+data (location −43.6 against 0.00575). We left it as it is (Appendix B).
+The test "Read and Write to the XML" failed because its fixture still had
+an attribute the CTD no longer writes (`trafficGenEngine`); we fixed the
+fixture.
+
+## 5 Conclusion
+
+SIMITAR builds again from a fresh clone, with CMake, uv, and a list of
+system packages; its analyzer processes the largest trace of the
+repository; and its libtins engine, for the first time, generates traffic
+from the models the analyzer selects. With a light-tailed model, the
+generated intervals have the mean and the variability of the model, and
+the run is reproducible from its seed. The heavy-tailed fits selected by
+the criterion lose most of their packets, which is the main limitation we
+leave: it points to a check of the mean of the fitted model, or to a
+truncation of the distribution at the duration of the "on" period. The
+stochastic modeling of the "on" and "off" periods fits the code but not
+our traces, and would require longer captures or a model per class of
+flow. With this release, the project is closed; its ideas continue in
+OpenLiTGen and in the GAN-based generator.
+
+## References
+
+* (`paschoalon-masters-thesis`): Paschoalon, Á.d.S.: SIMITAR: Synthetic and Realistic Network Traffic Generation. Master's thesis, Faculty of Electrical and Computer Engineering, University of Campinas (UNICAMP), Campinas, Brazil (2019)
+* (`aic-bic-inter-packet-models`): Paschoalon, A.d.S., Rothenberg, C.E.: Automated selection of inter-packet time models through information criteria. IEEE Networking Letters (2019), doi:10.1109/LNET.2019.2905364
+* (`litgen-lightweight-traffic-generator`): Rolland, C., Ridoux, J., Baynat, B.: LiTGen, a lightweight traffic generator: Application to P2P and mail wireless traffic. In: Proceedings of the 8th International Conference on Passive and Active Network Measurement (PAM'07), pp. 52–62. Springer-Verlag, Berlin, Heidelberg (2007)
+* (`simitar`): Paschoalon, A.: Simitar. https://github.com/AndersonPaschoalon/Simitar
+* (`libtins`): libtins: packet crafting and sniffing library. http://libtins.github.io/
+* (`iperf`): iPerf, the network bandwidth measurement tool. https://iperf.fr/
+* (`d-itg-website`): D-ITG, Distributed Internet Traffic Generator. http://traffic.comics.unina.it/software/ITG/
+* (`pyshark-pypi`): PyShark. https://pypi.org/project/pyshark/
+
+## Appendix A Changes Against the Previous Version
+
+This appendix lists every change against the last commit of the main
+branch, grouped by kind.
+
+**A.1 Repository: cleanup.** Build outputs, Python caches, Eclipse
+metadata, editor swap files, and LaTeX intermediates removed from version
+control and listed in `.gitignore`. History not rewritten.
+
+**A.2 Build: replaced.** `SIMITAR/CMakeLists.txt` and
+`SIMITAR/apt-packages.txt` replace `build.py`, the Makefiles,
+`data/config/dependences-install.sh`, and the links of `bin/`. Version
+declared in `project(VERSION 0.5.0.0)` and generated into
+`utils/Version.h`; the workspace script no longer exports it. `CDT_V2`
+became the option `SIMITAR_CDT_V2`. The workspace script derives its own
+location. `popen2` checks the result of `pipe()`.
+
+**A.3 Python: uv.** `pyproject.toml` and `uv.lock`; `collections.abc`;
+docstring escape; root privilege only for live captures; the sniffer's
+log files untracked.
+
+**A.4 Analyzer: fixes.** `NetworkTrace::writeToFile` without fixed
+buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for the lists read from the XML;
+`SimitarWorkspace` with `std::string`; destructor of `NetworkFlow`;
+`pareto-lt` corrected to `pareto-lr`; default CTD format back to v1; v2
+label without the trailing space; clear error on a format mismatch;
+packet-size models sorted by the criterion (Section 3.3).
+
+**A.5 Library: namespaces.** Folders `core/`, `flows/`, `db/`, `utils/`
+and the namespaces of Section 3.4; no change of behavior.
+
+**A.6 Generator: libtins engine rewritten.** New `StochasticSampler`
+(`core/`) and `PreciseTimer` (`utils/`); `TinsFlow::flowGenerate` as in
+Section 3.5; seed per flow (`NetworkFlow::setRandomSeed`,
+`NetworkTrace::setRandomSeed`) and `simitar-gen -s/--seed`; the dummy
+engine waits with `PreciseTimer`, which also fixes an uninitialized
+variable of its former polling mode.
+
+**A.7 Tests: fixture.** `data/test/test-trace.xml` without the
+deprecated `trafficGenEngine` attribute.
+
+## Appendix B Known Limitations
+
+We leave the following points open, in the order in which we would
+address them.
+
+1. **Heavy-tailed fits lose packets** (Section 4.2). Possible remedies: a
+   check that rejects a fit whose mean differs too much from the sample
+   mean, or a truncation of the distribution at the duration of the "on"
+   period.
+2. **The Cauchy fit diverges** on the data of the unit test
+   (Section 4.5); the gradient descent needs a better starting point or
+   a step control.
+3. **Time scale of the CTD in milliseconds.** The analyzer writes one CTD
+   in seconds (`.sec.xml`) and one in milliseconds (`.ms.xml`), but only
+   the D-ITG engine sets the millisecond scale: the other engines read a
+   `.ms.xml` as if it were in seconds. Only the `.sec.xml` files should be
+   used with them.
+4. **Bounds of the model lists.** `NetworkFlow::getInterDepertureTimeModel`
+   does not check that the requested position exists in the list.
+5. **Speed of the analyzer** on traces with thousands of flows
+   (Section 4.4), not profiled.
+6. **Iperf and D-ITG engines** were not exercised in this work: neither
+   tool is packaged with the build, and our changes did not touch them.
+7. **Sniffer on a pcap file** was checked only up to the listing of the
+   database, since tshark was not installed on the test host.
