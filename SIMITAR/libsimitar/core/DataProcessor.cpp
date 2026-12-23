@@ -852,6 +852,38 @@ list<StochasticModelFit>* DataProcessor::fitModelsInterArrival(
 				infoCriterion(1));
 		modelList->push_back(smf);
 
+		// Weighted least squares
+		weightedLinearizedFitting(weibullModel(), interArrival, paramVec,
+				infoCriterion);
+		smf.set(WEIBULL_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
+				infoCriterion(1));
+		modelList->push_back(smf);
+		weightedLinearizedFitting(exponentialModel(), interArrival, paramVec,
+				infoCriterion);
+		smf.set(EXPONENTIAL_WEIGHTED, paramVec(0), paramVec(1),
+				infoCriterion(0), infoCriterion(1));
+		modelList->push_back(smf);
+		weightedLinearizedFitting(paretoModel(interArrival.min()),
+				interArrival, paramVec, infoCriterion);
+		smf.set(PARETO_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
+				infoCriterion(1));
+		modelList->push_back(smf);
+		weightedLinearizedFitting(cauchyModel(), interArrival, paramVec,
+				infoCriterion);
+		smf.set(CAUCHY_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
+				infoCriterion(1));
+		modelList->push_back(smf);
+
+		// Lognormal and gamma, maximum likelihood
+		lognormalFitting(interArrival, paramVec, infoCriterion);
+		smf.set(LOGNORMAL, paramVec(0), paramVec(1), infoCriterion(0),
+				infoCriterion(1));
+		modelList->push_back(smf);
+		gammaFitting(interArrival, paramVec, infoCriterion);
+		smf.set(GAMMA, paramVec(0), paramVec(1), infoCriterion(0),
+				infoCriterion(1));
+		modelList->push_back(smf);
+
 		//Constant
 		constantFitting(interArrival, paramVec, infoCriterion);
 		smf.set(CONSTANT, paramVec(0), paramVec(1), infoCriterion(0),
@@ -957,8 +989,7 @@ list<StochasticModelFit>* DataProcessor::fitModelsPsSize(
 	return (modelList);
 }
 
-inline void DataProcessor::weibullFitting(const vec& interArrival,
-		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+DataProcessor::LinearizedModel DataProcessor::weibullModel()
 {
 	// F = 1 - exp(-(t/beta)^alpha)  =>  log(-log(1 - F)) = alpha*log(t) - alpha*log(beta)
 	LinearizedModel model;
@@ -966,6 +997,8 @@ inline void DataProcessor::weibullFitting(const vec& interArrival,
 	model.x = [](const vec& t) { return vec(log(t)); };
 	model.y = [this](const vec& F)
 	{	return vec(log(-log(1.0 + diferential - F)));};
+	model.dy = [](const vec& F)
+	{	return vec(-1.0 / ((1.0 - F) % log(1.0 - F)));};
 	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
 		p(0) = theta(1);					// alpha
@@ -973,7 +1006,13 @@ inline void DataProcessor::weibullFitting(const vec& interArrival,
 		return (p(0) > 0 && p(1) > 0);
 	};
 	model.defaults = { default_weibullAlpha, default_weibullBeta };
-	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+	return (model);
+}
+
+inline void DataProcessor::weibullFitting(const vec& interArrival,
+		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+{
+	linearizedFitting(weibullModel(), interArrival, interArrivalCdf, paramVec,
 			infoCriterion);
 }
 
@@ -992,14 +1031,14 @@ inline void DataProcessor::normalFitting(const vec& interArrival, vec& paramVec,
 	infoCriterion(1) = bic;
 }
 
-inline void DataProcessor::exponentialLrFitting(const vec& interArrival,
-		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+DataProcessor::LinearizedModel DataProcessor::exponentialModel()
 {
 	// F = 1 - exp(-lambda*t)  =>  log(1 - F) = -lambda*t
 	LinearizedModel model;
 	model.family = "exponential";
 	model.x = [](const vec& t) { return t; };
 	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.dy = [](const vec& F) { return vec(-1.0 / (1.0 - F)); };
 	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
 		p(0) = -theta(1);	// lambda
@@ -1007,8 +1046,14 @@ inline void DataProcessor::exponentialLrFitting(const vec& interArrival,
 		return (p(0) > 0);
 	};
 	model.defaults = { default_exponentialLambda, 0 };
-	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
-			infoCriterion);
+	return (model);
+}
+
+inline void DataProcessor::exponentialLrFitting(const vec& interArrival,
+		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+{
+	linearizedFitting(exponentialModel(), interArrival, interArrivalCdf,
+			paramVec, infoCriterion);
 }
 
 inline void DataProcessor::exponentialMeFitting(const vec& interArrival,
@@ -1026,16 +1071,15 @@ inline void DataProcessor::exponentialMeFitting(const vec& interArrival,
 	infoCriterion(1) = bic;
 }
 
-inline void DataProcessor::paretoLrFitting(const vec& interArrival,
-		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+DataProcessor::LinearizedModel DataProcessor::paretoModel(double xm)
 {
 	// F = 1 - (xm/t)^alpha  =>  log(1 - F) = -alpha*log(t) + alpha*log(xm);
 	// xm is the smallest sample, as in the maximum likelihood fit
-	const double xm = interArrival.min();
 	LinearizedModel model;
 	model.family = "pareto";
 	model.x = [](const vec& t) { return vec(log(t)); };
 	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.dy = [](const vec& F) { return vec(-1.0 / (1.0 - F)); };
 	model.parameters = [xm](const vec& theta, const vec&, vec& p)
 	{
 		p(0) = -theta(1);	// alpha
@@ -1043,8 +1087,14 @@ inline void DataProcessor::paretoLrFitting(const vec& interArrival,
 		return (p(0) > 0);
 	};
 	model.defaults = { default_paretoAlpha, xm };
-	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
-			infoCriterion);
+	return (model);
+}
+
+inline void DataProcessor::paretoLrFitting(const vec& interArrival,
+		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+{
+	linearizedFitting(paretoModel(interArrival.min()), interArrival,
+			interArrivalCdf, paramVec, infoCriterion);
 }
 
 inline void DataProcessor::paretoMlhFitting(const vec& interArrival,
@@ -1072,8 +1122,7 @@ inline void DataProcessor::paretoMlhFitting(const vec& interArrival,
 	infoCriterion(1) = bic;
 }
 
-inline void DataProcessor::cauchyFitting(const vec& interArrival,
-		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+DataProcessor::LinearizedModel DataProcessor::cauchyModel()
 {
 	// F = 1/2 + atan((t - x0)/gamma)/pi  =>  tan(pi*(F - 1/2)) = t/gamma - x0/gamma;
 	// F is clamped away from 0 and 1, where the tangent diverges
@@ -1082,6 +1131,8 @@ inline void DataProcessor::cauchyFitting(const vec& interArrival,
 	model.x = [](const vec& t) { return t; };
 	model.y = [this](const vec& F)
 	{	return vec(tan(datum::pi * (clamp(F, almost_zero, almost_one) - 0.5)));};
+	model.dy = [](const vec& F)
+	{	return vec(datum::pi / square(cos(datum::pi * (F - 0.5))));};
 	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
 		p(0) = 1.0 / theta(1);			// gamma
@@ -1089,27 +1140,41 @@ inline void DataProcessor::cauchyFitting(const vec& interArrival,
 		return (p(0) > 0);
 	};
 	model.defaults = { default_cauchyGamma, default_cauchyX0 };
-	linearizedFitting(model, interArrival, interArrivalCdf, paramVec,
+	return (model);
+}
+
+inline void DataProcessor::cauchyFitting(const vec& interArrival,
+		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
+{
+	linearizedFitting(cauchyModel(), interArrival, interArrivalCdf, paramVec,
 			infoCriterion);
 }
 
 bool DataProcessor::linearRegression(const vec& x, const vec& y, vec& theta)
 {
+	return (linearRegression(x, y, ones<vec>(x.n_elem), theta));
+}
+
+bool DataProcessor::linearRegression(const vec& x, const vec& y, const vec& w,
+		vec& theta)
+{
 	theta = zeros<vec>(2);
-	if (x.n_elem < 2 || x.n_elem != y.n_elem || !x.is_finite()
-			|| !y.is_finite())
+	if (x.n_elem < 2 || x.n_elem != y.n_elem || x.n_elem != w.n_elem
+			|| !x.is_finite() || !y.is_finite() || !w.is_finite()
+			|| any(w <= 0.0))
 	{
 		return (false);
 	}
-	const double meanX = mean(x);
-	const double meanY = mean(y);
+	const double sw = sum(w);
+	const double meanX = dot(w, x) / sw;
+	const double meanY = dot(w, y) / sw;
 	const vec dx = x - meanX;
-	const double sxx = dot(dx, dx);
+	const double sxx = dot(w, square(dx));
 	if (!(sxx > 0.0))
 	{
 		return (false); // constant x: the slope is undefined
 	}
-	theta(1) = dot(dx, y - meanY) / sxx;
+	theta(1) = dot(w % dx, y - meanY) / sxx;
 	theta(0) = meanY - theta(1) * meanX;
 	return (theta.is_finite());
 }
@@ -1134,6 +1199,122 @@ void DataProcessor::linearizedFitting(const LinearizedModel& model,
 			paramVec, "aic");
 	infoCriterion(1) = informationCriterion(interArrival, model.family,
 			paramVec, "bic");
+}
+
+void DataProcessor::weightedLinearizedFitting(const LinearizedModel& model,
+		const vec& interArrival, vec& paramVec, vec& infoCriterion)
+{
+	const double n = interArrival.n_elem;
+	// Bernard's median ranks
+	const vec F = (regspace<vec>(1, n) - 0.3) / (n + 0.4);
+	// 1/Var(g(F)), up to the factor n
+	const vec w = 1.0 / (square(model.dy(F)) % F % (1.0 - F));
+	vec theta;
+	bool valid = linearRegression(model.x(interArrival), model.y(F), w, theta)
+			&& model.parameters(theta, interArrival, paramVec)
+			&& paramVec.is_finite();
+	if (!valid)
+	{
+		paramVec(0) = model.defaults(0);
+		paramVec(1) = model.defaults(1);
+	}
+	infoCriterion(0) = informationCriterion(interArrival, model.family,
+			paramVec, "aic");
+	infoCriterion(1) = informationCriterion(interArrival, model.family,
+			paramVec, "bic");
+}
+
+namespace
+{
+
+/// digamma, by recurrence up to x >= 6 and the asymptotic series
+double digamma(double x)
+{
+	double r = 0.0;
+	for (; x < 6.0; x += 1.0)
+	{
+		r -= 1.0 / x;
+	}
+	const double f = 1.0 / (x * x);
+	return (r + log(x) - 0.5 / x
+			- f * (1.0 / 12 - f * (1.0 / 120 - f * (1.0 / 252 - f * (1.0 / 240
+					- f / 132)))));
+}
+
+/// trigamma, by recurrence up to x >= 6 and the asymptotic series
+double trigamma(double x)
+{
+	double r = 0.0;
+	for (; x < 6.0; x += 1.0)
+	{
+		r += 1.0 / (x * x);
+	}
+	const double f = 1.0 / (x * x);
+	return (r + 1.0 / x + f / 2
+			+ f / x * (1.0 / 6 - f * (1.0 / 30 - f * (1.0 / 42 - f / 30))));
+}
+
+}
+
+void DataProcessor::lognormalFitting(const vec& interArrival, vec& paramVec,
+		vec& infoCriterion)
+{
+	const vec logT = log(interArrival);
+	const double mu = mean(logT);
+	const double sigma = sqrt(mean(square(logT - mu)));
+	if (std::isfinite(mu) && sigma > 0.0 && std::isfinite(sigma))
+	{
+		paramVec(0) = mu;
+		paramVec(1) = sigma;
+	}
+	else
+	{
+		paramVec(0) = default_lognormalMu;
+		paramVec(1) = default_lognormalSigma;
+	}
+	infoCriterion(0) = informationCriterion(interArrival, "lognormal",
+			paramVec, "aic");
+	infoCriterion(1) = informationCriterion(interArrival, "lognormal",
+			paramVec, "bic");
+}
+
+void DataProcessor::gammaFitting(const vec& interArrival, vec& paramVec,
+		vec& infoCriterion)
+{
+	const double m = mean(interArrival);
+	const double s = log(m) - mean(log(interArrival));
+	double k = datum::nan;
+	if (s > 0.0 && std::isfinite(s))
+	{
+		// Minka's approximation, then Newton's method on
+		// log(k) - digamma(k) - s = 0
+		k = (3.0 - s + sqrt((s - 3.0) * (s - 3.0) + 24.0 * s)) / (12.0 * s);
+		for (int i = 0; i < 20; i++)
+		{
+			const double step = (log(k) - digamma(k) - s)
+					/ (1.0 / k - trigamma(k));
+			const double next = k - step;
+			k = (next > 0.0) ? next : k / 2.0;
+			if (std::fabs(step) < 1e-12 * k)
+			{
+				break;
+			}
+		}
+	}
+	if (k > 0.0 && std::isfinite(k))
+	{
+		paramVec(0) = k;
+		paramVec(1) = m / k;
+	}
+	else
+	{
+		paramVec(0) = default_gammaK;
+		paramVec(1) = default_gammaTheta;
+	}
+	infoCriterion(0) = informationCriterion(interArrival, "gamma", paramVec,
+			"aic");
+	infoCriterion(1) = informationCriterion(interArrival, "gamma", paramVec,
+			"bic");
 }
 
 void DataProcessor::constantFitting(const vec& interArrival, vec& paramVec,
@@ -2090,6 +2271,68 @@ bool DataProcessor::test_cdf_cauchy()
 	return (true);
 }
 
+bool DataProcessor::test_newFittings()
+{
+	// Expected values from independent implementations on the same sample:
+	// numpy.polyfit with weights (weighted least squares) and
+	// scipy.stats lognorm.fit / gamma.fit with floc=0 (maximum likelihood,
+	// by numerical optimization).
+	vec interArrival = sort(interArrivalSample) + min_time;
+	const double acErr = 1e-6;
+	struct Expected
+	{
+		const char* name;
+		double p1;
+		double p2;
+	};
+	const Expected expected[] =
+	{
+	{ "weibull-wls", 0.22331529, 0.00071097885 },
+	{ "exponential-wls", 7.9540363, 0 },
+	{ "pareto-wls", 0.13831571, interArrival.min() },
+	{ "cauchy-wls", 0.035208549, 0.00089262169 },
+	{ "lognormal", -8.6836798, 3.6961963 },
+	{ "gamma", 0.13500314, 0.40585848 } };
+
+	vec paramVec = zeros<vec>(2);
+	vec infoCriterion = zeros<vec>(2);
+	bool ok = true;
+	for (const Expected& e : expected)
+	{
+		const std::string name = e.name;
+		if (name == "weibull-wls")
+			weightedLinearizedFitting(weibullModel(), interArrival, paramVec,
+					infoCriterion);
+		else if (name == "exponential-wls")
+			weightedLinearizedFitting(exponentialModel(), interArrival,
+					paramVec, infoCriterion);
+		else if (name == "pareto-wls")
+			weightedLinearizedFitting(paretoModel(interArrival.min()),
+					interArrival, paramVec, infoCriterion);
+		else if (name == "cauchy-wls")
+			weightedLinearizedFitting(cauchyModel(), interArrival, paramVec,
+					infoCriterion);
+		else if (name == "lognormal")
+			lognormalFitting(interArrival, paramVec, infoCriterion);
+		else
+			gammaFitting(interArrival, paramVec, infoCriterion);
+
+		// relative error: the parameters span several orders of magnitude
+		for (int i = 0; i < 2; i++)
+		{
+			const double want = (i == 0) ? e.p1 : e.p2;
+			const double tol = acErr * std::max(std::fabs(want), 1e-6);
+			if (std::fabs(paramVec(i) - want) > tol)
+			{
+				cout << e.name << " param" << i + 1 << ": " << paramVec(i)
+						<< " != " << want << endl;
+				ok = false;
+			}
+		}
+	}
+	return (ok);
+}
+
 bool DataProcessor::test_fitModelsInterArrival()
 {
 //mat M;
@@ -2261,6 +2504,8 @@ void DataProcessor::regression_tests()
 	rt.printTestResult("PDF Cauchy", test_pdf_cauchy());
 	rt.printTestResult("CDF Cauchy", test_cdf_cauchy());
 	rt.printTestResult("All fitting", test_fitModelsInterArrival());
+	rt.printTestResult("Weighted, lognormal and gamma fitting",
+			test_newFittings());
 	rt.printTestResult("Model selection", test_modelSelection());
 	rt.printTestResult("calcOnOff times", test_calcOnOff());
 	rt.printTestResult("calcOnOff2 times", test_calcOnOff2());

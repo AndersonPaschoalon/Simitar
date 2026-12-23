@@ -204,6 +204,16 @@ private:
 	double default_cauchyX0 = -7.245692;
 
 	/**
+	 * Default parameters of the lognormal and the gamma, used when the fit
+	 * fails (e.g. all the samples are equal). They are arbitrary, and they
+	 * compete in the information criteria like any other fit.
+	 */
+	double default_lognormalMu = -5.0;
+	double default_lognormalSigma = 2.0;
+	double default_gammaK = 0.5;
+	double default_gammaTheta = 0.01;
+
+	/**
 	 * A close zero value, but greater (to calc tangent of a vector)
 	 */
 	double almost_zero = 0.000001;
@@ -362,6 +372,16 @@ private:
 	bool linearRegression(const vec& x, const vec& y, vec& theta);
 
 	/**
+	 * @brief Weighted least squares line, in closed form
+	 * Minimizes sum(w % (y - theta(0) - theta(1)*x)^2).
+	 *
+	 * @param w weights, positive
+	 * @return false if the line is undefined, as linearRegression()
+	 */
+	bool linearRegression(const vec& x, const vec& y, const vec& w,
+			vec& theta);
+
+	/**
 	 * @brief A distribution fitted by linear regression
 	 * The distribution is linearized: with t the sorted samples and F their
 	 * empirical CDF, x = h(t) and y = g(F) lie on a straight line, whose
@@ -377,6 +397,8 @@ private:
 		std::function<vec(const vec& t)> x;
 		/// y = g(F)
 		std::function<vec(const vec& F)> y;
+		/// g'(F), for the weights of the weighted least squares
+		std::function<vec(const vec& F)> dy;
 		/// parameters from [intercept; slope]; false if outside their domain
 		std::function<bool(const vec& theta, const vec& t, vec& params)> parameters;
 		/// parameters used when the regression or the conversion fails
@@ -398,6 +420,47 @@ private:
 	void linearizedFitting(const LinearizedModel& model,
 			const vec& interArrival, const vec& interArrivalCdf,
 			vec& paramVec, vec& infoCriterion);
+
+	/**
+	 * @brief Fit a linearized model by weighted least squares
+	 * Two corrections of the plain fit, standard in the Weibull analysis of
+	 * reliability engineering, with no parameter to tune:
+	 * - F are the median ranks of the samples, by Bernard's approximation
+	 *   (i - 0.3)/(n + 0.4), i = 1..n: they never reach 0 or 1, where g
+	 *   diverges;
+	 * - each point weighs 1/Var(g(F)), by the delta method
+	 *   Var(g(F)) ~ g'(F)^2 F(1 - F)/n: the noisy points of the tails,
+	 *   which g amplifies, weigh little.
+	 *
+	 * @param model the linearization of the distribution, with g'
+	 * @param interArrival sorted samples t
+	 * @param paramVec output parameters (size 2)
+	 * @param infoCriterion output [AIC; BIC]
+	 */
+	void weightedLinearizedFitting(const LinearizedModel& model,
+			const vec& interArrival, vec& paramVec, vec& infoCriterion);
+
+	/// @return the linearization of each model fitted by regression
+	LinearizedModel weibullModel();
+	LinearizedModel exponentialModel();
+	LinearizedModel paretoModel(double xm);
+	LinearizedModel cauchyModel();
+
+	/**
+	 * @brief Lognormal by maximum likelihood: the mean and the standard
+	 * deviation (1/n) of log(t)
+	 */
+	void lognormalFitting(const vec& interArrival, vec& paramVec,
+			vec& informationCriterion);
+
+	/**
+	 * @brief Gamma by maximum likelihood
+	 * With s = log(mean(t)) - mean(log(t)), the shape k solves
+	 * log(k) - digamma(k) = s: Minka's approximation starts Newton's
+	 * method, which converges in a few steps. The scale is mean(t)/k.
+	 */
+	void gammaFitting(const vec& interArrival, vec& paramVec,
+			vec& informationCriterion);
 
 	/**
 	 * @brief information criterion
@@ -1122,6 +1185,7 @@ private:
 	bool test_pdf_cauchy();
 	bool test_cdf_cauchy();
 	bool test_fitModelsInterArrival();
+	bool test_newFittings();
 	bool test_modelSelection();
 	bool test_calcOnOff();
 	bool test_calcOnOff2();
