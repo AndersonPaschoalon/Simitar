@@ -9,6 +9,9 @@
 #include "flows/DummyFlow.h"
 #include "utils/PreciseTimer.h"
 
+#include <cstdio>
+#include <sys/wait.h>
+
 namespace simitar
 {
 namespace flows
@@ -167,6 +170,26 @@ std::thread DummyFlow::flowThread(const std::string& netInterface)
 {
 	return std::thread([=]
 	{	this->flowStart(netInterface);});
+}
+
+int DummyFlow::runCommand(const std::string& command)
+{
+	FILE* in = popen(command.c_str(), "r");
+	if (in == NULL)
+	{
+		PLOG_ERROR << ERRORMSG_CANNOT_CREATE_PROCESS
+							<< "cannot execute the command `" << command << "`";
+		return -1;
+	}
+	char line[512];
+	while (fgets(line, sizeof(line), in) != NULL)
+	{
+		simitar_iostream_mutex.lock();
+		std::cout << line;
+		simitar_iostream_mutex.unlock();
+	}
+	const int status = pclose(in);
+	return (status == -1) ? -1 : WEXITSTATUS(status);
 }
 
 } // namespace flows

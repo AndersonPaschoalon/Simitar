@@ -58,6 +58,17 @@ public:
 
 	std::thread flowThread(const std::string& netInterface);
 
+protected:
+
+	/**
+	 * @brief Run a shell command and copy its output to the standard
+	 * output, a line at a time, under the output mutex of the generator.
+	 * Used by the engines that call an external tool (Iperf, D-ITG).
+	 * @param command the command line
+	 * @return the exit status of the command, or -1 if it could not run
+	 */
+	static int runCommand(const std::string& command);
+
 private:
 
 	void flowStart(const std::string& netInterface);

@@ -7,6 +7,10 @@
 
 #include "flows/IperfFlow.h"
 
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
 namespace simitar
 {
 namespace flows
@@ -22,17 +26,16 @@ IperfFlow::IperfFlow()
 
 IperfFlow::~IperfFlow()
 {
-
 	// nothing to do
 }
 
-int IperfFlow::server(const std::string &netInterface)
+int IperfFlow::server(const std::string& netInterface)
 {
 	printf(
 			"NOTE: Use Compact Trace Descriptors parameterized in seconds (sufix .sec) in the client side.\n");
 
-	std::thread th_server_1(iperf_server_tcp);
-	std::thread th_server_2(iperf_server_udp);
+	std::thread th_server_1(IperfFlow::iperf_server_tcp);
+	std::thread th_server_2(IperfFlow::iperf_server_udp);
 
 	th_server_1.join();
 	th_server_2.join();
@@ -42,91 +45,25 @@ int IperfFlow::server(const std::string &netInterface)
 
 int IperfFlow::iperf_server_tcp()
 {
-	// popen args
-	FILE *in;
-	char buff[512];
-	//iperf args
-
-	char command[2048] = "iperf -s";
-
-	if (!(in = popen(command, "r")))
-	{
-		PLOG_ERROR << ERRORMSG_CANNOT_CREATE_PROCESS
-							<< "IperfFlow error: cannot execute command `"
-							<< command << "`";
-		return -1;
-	}
-
-	while (fgets(buff, sizeof(buff), in) != NULL)
-	{
-		simitar_iostream_mutex.lock();
-		std::cout << buff;
-		simitar_iostream_mutex.unlock();
-	}
-
-	pclose(in);
-	return (0);
-
+	return DummyFlow::runCommand("iperf -s");
 }
 
 int IperfFlow::iperf_server_udp()
 {
-	// popen args
-	FILE *in;
-	char buff[512];
-	//iperf args
-
-	char command[2048] = "iperf -s --udp";
-	if (!(in = popen(command, "r")))
-	{
-		PLOG_ERROR << ERRORMSG_CANNOT_CREATE_PROCESS
-							<< "IperfFlow error: cannot execute command `"
-							<< command << "`";
-		return -1;
-	}
-
-	while (fgets(buff, sizeof(buff), in) != NULL)
-	{
-		simitar_iostream_mutex.lock();
-		std::cout << buff;
-		simitar_iostream_mutex.unlock();
-	}
-
-	pclose(in);
-	return (0);
+	return DummyFlow::runCommand("iperf -s --udp");
 }
 
-void IperfFlow::flowGenerate(const counter &flowId, const time_sec &onTime,
-		const uint &npackets, const uint &nbytes, const string &netInterface)
+void IperfFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
+		const uint& npackets, const uint& nbytes, const string& netInterface)
 {
-
-	// popen args
-	FILE *in;
-	char buff[512];
-	//iperf args
-	char command[2048];
-	strcpy(command,
-			this->iperf_command(onTime, npackets, nbytes, netInterface).c_str());
-
-	PLOG_INFO << "iperf flow[" << flowId << "]: " << command;
-
-	if (!(in = popen(command, "r")))
+	if (npackets == 0)
 	{
-		PLOG_ERROR << ERRORMSG_CANNOT_CREATE_PROCESS
-							<< "IperfFlow error: cannot execute command `"
-							<< command << "`" << std::endl;
 		return;
 	}
-
-	while (fgets(buff, sizeof(buff), in) != NULL)
-	{
-		simitar_iostream_mutex.lock();
-		std::cout << buff;
-		simitar_iostream_mutex.unlock();
-	}
-
-	pclose(in);
-
+	const std::string command = this->iperf_command(onTime, npackets, nbytes,
+			netInterface);
+	PLOG_INFO << "iperf flow[" << flowId << "]: " << command;
+	DummyFlow::runCommand(command);
 }
 
 /**
@@ -186,70 +123,58 @@ void IperfFlow::flowGenerate(const counter &flowId, const time_sec &onTime,
  Report bugs to <iperf-users@lists.sourceforge.net>
 
  **/
-std::string IperfFlow::iperf_command(const time_sec &onTime,
-		const uint &npackets, const uint &nbytes, const string &netInterface)
+std::string IperfFlow::iperf_command(const time_sec& onTime,
+		const uint& npackets, const uint& nbytes, const string& netInterface)
 {
-	/// iperf running options. Traffic generation custom options
-	enum_transmission_type transmission_type = packets;
-	std::string congestion_algorithm_name = "reno";
-	bool real_time = true;
-	bool congestion_algorithm = true;
-	bool no_delay = true;
+	const bool tcp = (this->getTransportProtocol() == PROTOCOL__TCP);
+	const bool ipv6 = (this->getNetworkProtocol() == PROTOCOL__IPV6);
+	// the descriptor counts whole frames; Iperf counts the payload
+	const unsigned int headers = IperfFlow::ETHERNET_HEADER
+			+ (ipv6 ? IperfFlow::IPV6_HEADER : IperfFlow::IPV4_HEADER)
+			+ (tcp ? IperfFlow::TCP_HEADER : IperfFlow::UDP_HEADER);
+	const double seconds = std::max(double(onTime), IperfFlow::MIN_ON_TIME);
+	const double frameSize = double(nbytes) / double(npackets);
+	const unsigned int payload = (unsigned int) std::max(
+			double(IperfFlow::MIN_PAYLOAD), std::round(frameSize - headers));
+	const double maxExtension = this->getMaxWindowExtension();
 
-	/// Simitar values. Values captured form the compact trace descriptor
-	int bw = this->getNumberOfKbytes() * 8 / onTime;
-	int pps = this->getNumberOfPackets() / onTime;
-
-	int nkbytes = this->getNumberOfKbytes();
-	int nkbits = this->getNumberOfKbytes() * 8;
-	int ttlVal = this->getNetworkTtl();
-	bool tcp = (this->getTransportProtocol() == PROTOCOL__TCP) ? true : false;
-	bool ipv6 = (this->getNetworkProtocol() == PROTOCOL__IPV6) ? true : false;
-	std::string server_ip = this->getNetworkDstAddr();
-	std::string client_ip = this->getNetworkSrcAddr();
-	uint tranport_port = this->getTransportDstPort();
-	std::string format = "k"; // format to report: kbits, mbits, KBytes, MBytes
-
-	/// Iperf config opts. Iperf command options
-	std::string opt_bandwidth;
-	std::string opt_tranmission;
-	if (transmission_type == on_time)
+	std::ostringstream command;
+	// Iperf has no option to stop at a time or a number of bytes, whichever
+	// comes first: the limit k of the window is set with timeout(1)
+	if (maxExtension > 1.0 && !std::isinf(maxExtension))
 	{
-		opt_tranmission = " --time " + std::to_string(onTime);
-		opt_bandwidth = " --bandwidth " + std::to_string(bw) + "k";
+		command << "timeout " << seconds * maxExtension << " ";
 	}
-	else if (transmission_type == bits)
+	command << "iperf -c " << this->getNetworkDstAddr();
+	if (ipv6)
 	{
-		opt_tranmission = " --time " + std::to_string(onTime);
-		opt_bandwidth = " --bandwidth " + std::to_string(bw) + "k";
+		command << " --ipv6_domain";
 	}
-	else // transmission_type == packets
+	if (tcp)
 	{
-		opt_tranmission = " --num " + std::to_string(npackets);
-		opt_bandwidth = " --bandwidth " + std::to_string(npackets / onTime)
-				+ "pps";
+		// the rate in bits per second of the ON period; Nagle off, so that
+		// the writes are not merged
+		const double bps = std::max(1.0, 8.0 * nbytes / seconds);
+		command << " --bandwidth " << (long) std::round(bps) << " --nodelay";
 	}
-	std::string opt_format = " --format k "; // format to report: Kbits, Mbits, KBytes, MBytes
-	std::string opt_transport_protocol =
-			(tcp == true) ?
-					" --linux-congestion " + congestion_algorithm_name + " " :
-					" --udp ";
-	std::string opt_transport_port = std::string(" --bind ") + client_ip
-			+ std::string(":") + std::to_string(tranport_port);
-	std::string opt_real_time = (real_time == true) ? " --realtime " : "";
-	std::string opt_nodelay = " --nodelay ";
-
-	std::string opt_ipv6 = (ipv6 == true) ? " --ipv6_domain " : "";
-	std::string opt_ttl = " --ttl " + std::to_string(ttlVal);
-	std::string opt_no_delay = (no_delay == true) ? " --nodelay " : "";
-
-	/// iperf command
-	std::string command_client = std::string("iperf -c ") + server_ip
-			+ opt_bandwidth + opt_tranmission + opt_format
-			+ opt_transport_protocol + opt_transport_port + opt_real_time
-			+ opt_nodelay + opt_ipv6 + opt_ttl + opt_no_delay;
-
-	return (command_client);
+	else
+	{
+		// packets per second, with datagrams of the mean size of the period
+		const double pps = std::max(1.0, std::round(npackets / seconds));
+		command << " --udp --len " << payload << " --bandwidth " << (long) pps
+				<< "pps";
+	}
+	// the end of the ON period: its time (timeout) or its bytes (the others)
+	if (maxExtension == 1.0)
+	{
+		command << " --time " << seconds;
+	}
+	else
+	{
+		command << " --num " << (unsigned long) npackets * payload;
+	}
+	command << " --format k --realtime";
+	return command.str();
 }
 
 } // namespace flows

@@ -91,11 +91,11 @@ int main(int argc, char** argv)
 		cmd.add(dst_list_arg);
 		cmd.add(dst_server_arg);
 		TCLAP::ValueArg<std::string> seed_arg("s", "seed",
-				"Seed of the pseudo-random engines that draw inter-departure times and packet sizes (libtins). The same Compact Trace Descriptor and seed reproduce a generation. Default: a random seed, printed in the log.",
+				"Seed of the pseudo-random engines that draw inter-departure times and packet sizes (libtins, D-ITG). The same Compact Trace Descriptor and seed reproduce a generation. Default: a random seed, printed in the log.",
 				false, "", "unsigned integer");
 		TCLAP::ValueArg<std::string> termination_arg("c",
 				"flow-termination-criteria",
-				"What ends each ON period of a flow (libtins) when the drawn inter-departure times do not fit in its captured ON time. Each criterion limits how far the ON time may be extended: `timeout` keeps the captured ON time (extended only by the generator's own delays) and drops the packets that do not fit; `compromise` extends it up to --max-window-extension times; `packet-count` extends it as long as needed to send every captured packet, which may take hours with heavy-tailed models. Default: timeout.",
+				"What ends each ON period of a flow (libtins; D-ITG with -t and -z; Iperf with --time, or --num under timeout(1)) when the drawn inter-departure times do not fit in its captured ON time. Each criterion limits how far the ON time may be extended: `timeout` keeps the captured ON time (extended only by the generator's own delays) and drops the packets that do not fit; `compromise` extends it up to --max-window-extension times; `packet-count` extends it as long as needed to send every captured packet, which may take hours with heavy-tailed models. Default: timeout.",
 				false, "timeout", "timeout|compromise|packet-count");
 		TCLAP::ValueArg<double> extension_arg("k", "max-window-extension",
 				"With --flow-termination-criteria compromise: an ON period may last up to k times its captured ON time (k >= 1). Default: 2.",

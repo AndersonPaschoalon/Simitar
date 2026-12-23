@@ -8,6 +8,8 @@
 #ifndef DITGFLOW_H_
 #define DITGFLOW_H_
 
+#include <random>
+
 #include "flows/DummyFlow.h"
 
 namespace simitar
@@ -55,22 +57,43 @@ public:
 
 private:
 
+	// conversion of the first parameter of a D-ITG option
+	enum DitgConversion
+	{
+		NONE,         // the parameters as they are (times in ms)
+		RATE_OF_RATE, // a rate per ms to packets per second
+		RATE_OF_TIME  // a time in ms to packets per second
+	};
+
 	/**
-	 * @brief A D-ITG inter-departure option: the option of a model D-ITG
-	 * can draw from, and whether D-ITG takes its two parameters in the
-	 * reverse order.
+	 * @brief A D-ITG inter-departure option: the distribution family it
+	 * draws from, and how the parameters of the model become its arguments.
 	 */
 	struct DitgIdtOption
 	{
-		/// the model
-		stochastic_functions model;
+		/// the name of the distribution family (see DistributionFamily)
+		const char* family;
 		/// the option of ITGSend, with spaces around it
 		const char* option;
 		/// 1 or 2 parameters
 		int nParameters;
 		/// true if ITGSend takes param2 before param1
 		bool reversed;
+		/// conversion of the first parameter
+		DitgConversion conversion;
 	};
+
+	// header sizes, in bytes, subtracted from the frame sizes of the descriptor
+	static constexpr unsigned int ETHERNET_HEADER = 14;
+	static constexpr unsigned int IPV4_HEADER = 20;
+	static constexpr unsigned int IPV6_HEADER = 40;
+	static constexpr unsigned int UDP_HEADER = 8;
+	static constexpr unsigned int TCP_HEADER = 20;
+	// smallest payload given to -c
+	static constexpr unsigned int MIN_PAYLOAD = 1;
+	// -t of a packet-count ON period (k infinite): one day, in ms; without
+	// -t, ITGSend stops after its default of 10 s
+	static constexpr double UNBOUNDED_DURATION_MS = 86400000.0;
 
 	// the models D-ITG can draw inter-departure times from
 	static const DitgIdtOption DITG_IDT_OPTIONS[];
@@ -78,6 +101,15 @@ private:
 	// the D-ITG option for the model, or "" if D-ITG has none
 	std::string ditgInterDepartureOption(const StochasticModelFit& model);
 
+	// draws the seed of ITGSend of each ON period, from the seed of the flow
+	std::mt19937_64 m_seedEngine;
+	// true once m_seedEngine was seeded with the seed of the flow
+	bool m_seedEngineSeeded = false;
+
+	// the seed of ITGSend (-s) of the next ON period, in (0, 1)
+	double nextDitgSeed();
+
+	// the ITGSend command of an ON period
 	std::string ditg_command(const time_sec& onTime, const uint& npackets,
 			const uint& nbytes, const string& netInterface);
 };
