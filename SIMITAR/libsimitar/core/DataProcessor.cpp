@@ -2765,9 +2765,6 @@ void DataProcessor::calcOnOff(list<time_sec>& deltaVet, const time_sec cut_time,
 	}
 
 //DEBUG
-	char charList[CHAR_LARGE_BUFFER];
-	list2str(onOff, charList);
-//MESSER_DEBUG("onOff = %s @<%s, %s>", charList);
 //RegressionTests rt;
 //rt.wait_int();
 
@@ -2931,9 +2928,6 @@ void DataProcessor::calcOnOff(list<time_sec>& deltaVet,
 	}
 
 //DEBUG
-	char charList[CHAR_LARGE_BUFFER];
-	list2str(onOff, charList);
-//MESSER_DEBUG("onOff = %s @<%s, %s>", charList);
 //RegressionTests rt;
 //rt.wait_int();
 
@@ -3092,9 +3086,6 @@ void DataProcessor::calcOnOff(list<time_sec>& deltaVet,
 	}
 
 //DEBUG
-	char charList[CHAR_LARGE_BUFFER];
-	list2str(onOff, charList);
-//MESSER_DEBUG("onOff = %s @<%s, %s>", charList);
 //RegressionTests rt;
 //rt.wait_int();
 
