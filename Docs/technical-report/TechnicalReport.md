@@ -282,8 +282,10 @@ results are not affected; its remark that the Cauchy fit is poor because
 of "the quick divergence of the tangent function" does apply to the C++
 code, through this literal. The default parameters the C++ code falls back
 to (γ = 1.94, x₀ = −7.25) are those the prototype found for one of the
-thesis traces. On the `skype` trace, the fix changes the selected model
-of no flow.
+thesis traces. The fix changes the selected model of no flow, on the
+`skype` and `lgw10s` traces; it only lifts the Cauchy fit from the last of
+the seven candidates to the sixth in 47 of the 108 fitted flows of
+`lgw10s`.
 
 ### 3.4 Namespaces
 
