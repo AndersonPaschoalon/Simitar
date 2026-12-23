@@ -6,7 +6,7 @@ tool_name="iperf"
 #tool_name="dummy"
 ether_interface="enp3s0"
 ctd_xml="../data/xml/http-chunked-gzip.xml"
-#sudo -E ./simitar-gen --tool tins --mode client --ether enp3s0 --xml ../data/xml/http-chunked-gzip.xml
+#sudo -E ../build/bin/simitar-gen --tool tins --mode client --ether enp3s0 --xml ../data/xml/http-chunked-gzip.xml
 
 function help_display()
 {
@@ -20,26 +20,26 @@ source ../data/config/simitar-workspace-config.sh
 if [[ $tool_name == "dummy" ]]
 then
 	echo "###########################################################################################"
-	echo "./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
-	sudo -E ./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
+	echo "../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
+	sudo -E ../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
 
 elif [[ $tool_name == "iperf" ]]
 then
 	echo "###########################################################################################"
-	echo "./simitar-gen --tool ${tool_name} --mode  server --ether ${ether_interface} --xml ${ctd_xml}"
-	sudo -E ./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
+	echo "../build/bin/simitar-gen --tool ${tool_name} --mode  server --ether ${ether_interface} --xml ${ctd_xml}"
+	sudo -E ../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
 
 elif [[ $tool_name == "tins"  ]]
 then
 	echo "###########################################################################################"
-	echo "./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
-	sudo -E ./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
+	echo "../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
+	sudo -E ../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
 
 elif [[ $tool_name == "ditg"  ]]
 then
 	echo "###########################################################################################"
-	echo "./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
-	sudo -E ./simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
+	echo "../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml}"
+	sudo -E ../build/bin/simitar-gen --tool ${tool_name} --mode server --ether ${ether_interface} --xml ${ctd_xml} 
 
 elif [[ $tool_name == "--help"  ]]
 then

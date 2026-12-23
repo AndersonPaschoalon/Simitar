@@ -122,14 +122,12 @@ public:
 	std::string test_ctd_ipmac();
 
 	/**
-	 *
-	 * @return
+	 * @return the version (e.g. v0.5.0.0), set in CMakeLists.txt
 	 */
 	std::string version_tag();
 
 	/**
-	 *
-	 * @return
+	 * @return the version name (a lemur species), set in CMakeLists.txt
 	 */
 	std::string version_name();
 
@@ -154,8 +152,6 @@ private:
 	std::string _test_exponential_times;
 	std::string _test_uniform_times;
 	std::string _test_ctd_ipmac_file;
-	std::string _version_tag;
-	std::string _version_name;
 
 	void get_env_var(std::string& varDst, const char varName[]);
 

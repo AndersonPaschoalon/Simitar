@@ -6,6 +6,7 @@
  */
 
 #include "utils/SimitarWorkspace.h"
+#include "utils/Version.h"
 
 namespace simitar
 {
@@ -32,9 +33,6 @@ SimitarWorkspace::SimitarWorkspace()
 	get_env_var(_test_uniform_times, "SIMITAR_TEST_UNIFORM_TIMES");
 	get_env_var(_test_ipmac_file, "SIMITAR_TEST_IPMAC");
 	get_env_var(_test_ctd_ipmac_file, "SIMITAR_TEST_CTD_XML_IPMAC");
-	get_env_var(_version_tag, "SIMITAR_VERSION_TAG");
-	get_env_var(_version_name, "SIMITAR_VERSION_NAME");
-	get_env_var(_version_name, "SIMITAR_VERSION_NAME");
 }
 
 SimitarWorkspace::~SimitarWorkspace()
@@ -122,12 +120,12 @@ std::string SimitarWorkspace::test_ctd_ipmac()
 
 std::string SimitarWorkspace::version_tag()
 {
-	return std::string(_version_tag);
+	return std::string(SIMITAR_VERSION);
 }
 
 std::string SimitarWorkspace::version_name()
 {
-	return std::string(_version_name);
+	return std::string(SIMITAR_VERSION_NAME);
 }
 
 std::string SimitarWorkspace::database_version()

@@ -706,7 +706,11 @@ FILE* popen2(string command, string type, int &pid)
 {
 	pid_t child_pid;
 	int fd[2];
-	pipe(fd);
+	if (pipe(fd) == -1)
+	{
+		perror("pipe");
+		exit(1);
+	}
 
 	if ((child_pid = fork()) == -1)
 	{

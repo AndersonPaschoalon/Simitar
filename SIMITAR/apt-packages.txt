@@ -1,0 +1,11 @@
+cmake
+g++
+make
+libarmadillo-dev
+libsqlite3-dev
+libtins-dev
+libpcap-dev
+libtclap-dev
+tshark
+iperf
+d-itg
