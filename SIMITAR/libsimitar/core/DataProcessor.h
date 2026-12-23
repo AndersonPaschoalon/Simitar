@@ -597,14 +597,6 @@ private:
 
 	/**
 	 *
-	 * @param x_min
-	 * @param x_max
-	 * @return
-	 */
-	double pdf_uniform(double x_min, double x_max);
-
-	/**
-	 *
 	 * @param x
 	 * @param x_min
 	 * @param x_max

@@ -1353,43 +1353,8 @@ inline double DataProcessor::informationCriterion(const vec& data,
 inline double DataProcessor::logLikehood(const vec& data,
 		const string& functionName, const vec& paramVet)
 {
-	double param1 = paramVet(0);
-	double param2 = paramVet(1);
-	double m = data.size();
-	double L = .0;
-	int i = 0;
-	vec data_prob = zeros<vec>(size(data));
-
-	if (functionName == "weibull")
-	{
-		for (i = 0; i < m; i++)
-			data_prob(i) = pdf_weibull(data(i), param1, param2);
-	}
-	else if (functionName == "normal")
-	{
-		for (i = 0; i < m; i++)
-			data_prob(i) = pdf_normal(data(i), param1, param2);
-	}
-	else if (functionName == "uniform")
-	{
-		data_prob = ones<vec>(size(data)) * pdf_uniform(param1, param2);
-	}
-	else if (functionName == "exponential")
-	{
-		for (i = 0; i < m; i++)
-			data_prob(i) = pdf_exponential(data(i), param1);
-	}
-	else if (functionName == "pareto")
-	{
-		for (i = 0; i < m; i++)
-			data_prob(i) = pdf_pareto(data(i), param1, param2);
-	}
-	else if (functionName == "cauchy")
-	{
-		for (i = 0; i < m; i++)
-			data_prob(i) = pdf_cauchy(data(i), param1, param2);
-	}
-	else
+	const DistributionFamily* family = distributionFamily(functionName);
+	if (family == NULL)
 	{
 		cerr << "Warning, no valid stochastic function selected: "
 				<< functionName << endl
@@ -1397,18 +1362,17 @@ inline double DataProcessor::logLikehood(const vec& data,
 		return (datum::inf);
 	}
 
-	L = sum(log(data_prob));
+	double L = .0;
+	for (uword i = 0; i < data.n_elem; i++)
+	{
+		L += log(family->pdf(data(i), paramVet(0), paramVet(1)));
+	}
 	return (L);
-
 }
 
 inline double DataProcessor::pdf_weibull(double x, double alpha, double betha)
 {
-	if (x >= 0)
-		return ((alpha / pow(betha, alpha)) * pow(x, alpha - 1.0)
-				* exp(-(pow(x / betha, alpha))));
-	else
-		return (.0);
+	return (distributionFamily("weibull")->pdf(x, alpha, betha));
 }
 
 inline double DataProcessor::cdf_weibull(double x, double alpha, double betha)
@@ -1421,11 +1385,7 @@ inline double DataProcessor::cdf_weibull(double x, double alpha, double betha)
 
 inline double DataProcessor::pdf_exponential(double x, double lambda)
 {
-	if (x >= 0)
-		return (lambda * exp(-lambda * x));
-	else
-		return (.0);
-
+	return (distributionFamily("exponential")->pdf(x, lambda, 0));
 }
 
 inline double DataProcessor::cdf_exponential(double x, double lambda)
@@ -1438,10 +1398,7 @@ inline double DataProcessor::cdf_exponential(double x, double lambda)
 
 inline double DataProcessor::pdf_pareto(double x, double alpha, double xm)
 {
-	if (x >= xm)
-		return (alpha * pow(xm, alpha) / (pow(x, alpha + 1.0)));
-	else
-		return (.0);
+	return (distributionFamily("pareto")->pdf(x, alpha, xm));
 }
 
 inline double DataProcessor::cdf_pareto(double x, double alpha, double xm)
@@ -1454,8 +1411,7 @@ inline double DataProcessor::cdf_pareto(double x, double alpha, double xm)
 
 inline double DataProcessor::pdf_cauchy(double x, double gamma, double x0)
 {
-	return (1 / (datum::pi * gamma)
-			* (pow(gamma, 2) / (pow(x - x0, 2) + pow(gamma, 2))));
+	return (distributionFamily("cauchy")->pdf(x, gamma, x0));
 }
 
 inline double DataProcessor::cdf_cauchy(double x, double gamma, double x0)
@@ -1465,18 +1421,12 @@ inline double DataProcessor::cdf_cauchy(double x, double gamma, double x0)
 
 inline double DataProcessor::pdf_normal(double x, double mu, double sigma)
 {
-	return (1 / (sqrt(2 * datum::pi) * sigma)
-			* exp(-0.5 * pow((x - mu) / sigma, 2)));
+	return (distributionFamily("normal")->pdf(x, mu, sigma));
 }
 
 inline double DataProcessor::cdf_normal(double x, double mu, double sigma)
 {
 	return (0.5 * (1 + erf((x - mu) / (sigma * sqrt(2)))));
-}
-
-inline double DataProcessor::pdf_uniform(double x_min, double x_max)
-{
-	return (1.0 / (x_max - x_min));
 }
 
 inline double DataProcessor::cdf_uniform(double x, double x_min, double x_max)

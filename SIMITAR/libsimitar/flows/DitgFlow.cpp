@@ -14,9 +14,54 @@ namespace flows
 using namespace simitar::core;
 using namespace simitar::utils;
 
+namespace
+{
+
+/// D-ITG inter-departure options: the option of each model D-ITG can draw
+/// from, and whether D-ITG takes the two parameters in the reverse order.
+struct DitgIdtOption
+{
+	stochastic_functions model;
+	const char* option;
+	int nParameters;
+	bool reversed;
+};
+
+const DitgIdtOption DITG_IDT_OPTIONS[] =
+{
+{ WEIBULL, " -W ", 2, false },
+{ NORMAL, " -N ", 2, false },
+{ PARETO_LINEAR_REGRESSION, " -V ", 2, false },
+// D-ITG takes the Cauchy location first; the descriptor has the scale first
+{ CAUCHY, " -Y ", 2, true },
+{ CONSTANT, " -C ", 1, false } };
+
+/// @return the D-ITG option for the model, or "" if D-ITG has none
+std::string ditgInterDepartureOption(const StochasticModelFit& model)
+{
+	for (const DitgIdtOption& o : DITG_IDT_OPTIONS)
+	{
+		if (o.model != model.modelName())
+		{
+			continue;
+		}
+		double first = o.reversed ? model.param2() : model.param1();
+		double second = o.reversed ? model.param1() : model.param2();
+		std::string option = o.option + std::to_string(first);
+		if (o.nParameters == 2)
+		{
+			option += " " + std::to_string(second);
+		}
+		return option;
+	}
+	return "";
+}
+
+} // namespace
 
 /**
  * Must sett time scale factor
+
  */
 DitgFlow::DitgFlow()
 {
@@ -186,65 +231,10 @@ std::string DitgFlow::ditg_command(const time_sec& onTime, const uint& npackets,
 		for (int i = 0;; i++)
 		{
 			StochasticModelFit idtModel = this->getInterDepertureTimeModel(i);
-
-			if (idtModel.modelName() == WEIBULL)
+			std::string option = ditgInterDepartureOption(idtModel);
+			if (!option.empty())
 			{
-				//idtModel.param1 = alpha (shape)
-				//idtModel.param2 = betha (scale)
-				strCommand += " -W " + std::to_string(idtModel.param1()) + " "
-						+ std::to_string(idtModel.param2());
-				break;
-			}
-			else if (idtModel.modelName() == NORMAL)
-			{
-				//idtModel.param1 = mu (shape)
-				//idtModel.param2 = sigma dev
-				strCommand += " -N " + std::to_string(idtModel.param1()) + " "
-						+ std::to_string(idtModel.param2());
-				break;
-			}
-			// TODO exponetial uses mean
-			//else if (idtModel.modelName() == EXPONENTIAL_MEAN)
-			//{
-			//	//idtModel.param1 = mean
-			//	strCommand += " -E " + std::to_string(idtModel.param1());
-			//	break;
-			//}
-			// TODO exponetial uses mean
-			//else if (idtModel.modelName() == EXPONENTIAL_LINEAR_REGRESSION)
-			//{
-			//	//idtModel.param1 = mean
-			//	strCommand += " -E " + std::to_string(idtModel.param1());
-			//	break;
-			//}
-			/// Pareto Maximum likehood has horrible results
-			//else if ( idtModel.modelName() == PARETO_MAXIMUM_LIKEHOOD)
-			//{
-			//	//idtModel.param1 = alpha (shape)
-			//	//idtModel.param2 = xm (scale)
-			//	strCommand += " -V " + std::to_string(idtModel.param1()) + " "
-			//			+ std::to_string(idtModel.param2());
-			//	break;
-			//}
-			else if (idtModel.modelName() == PARETO_LINEAR_REGRESSION)
-			{
-				//idtModel.param1 = alpha (shape)
-				//idtModel.param2 = xm (scale)
-				strCommand += " -V " + std::to_string(idtModel.param1()) + " "
-						+ std::to_string(idtModel.param2());
-				break;
-			}
-			else if (idtModel.modelName() == CAUCHY)
-			{
-				//idtModel.param1 = gamma (scale)
-				//idtModel.param2 = xm (shape - location)
-				strCommand += " -Y " + std::to_string(idtModel.param2()) + " "
-						+ std::to_string(idtModel.param1());
-				break;
-			}
-			else if (idtModel.modelName() == CONSTANT)
-			{
-				strCommand += " -C " + std::to_string(idtModel.param1());
+				strCommand += option;
 				break;
 			}
 		}

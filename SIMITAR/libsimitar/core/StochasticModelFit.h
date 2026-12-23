@@ -18,6 +18,7 @@
 #include <chrono>
 
 #include "core/Defines.h"
+#include "core/StochasticModels.h"
 #include "utils/RegressionTests.h"
 
 using namespace arma;
@@ -28,25 +29,6 @@ namespace core
 {
 using utils::RegressionTests;
 
-
-/**
- *
- */
-typedef enum stochastic_functions_enum
-{
-	WEIBULL,                      //!< WEIBULL
-	NORMAL,                       //!< NORMAL
-	EXPONENTIAL,                  //!< EXPONENTIAL
-	EXPONENTIAL_MEAN,             //!< EXPONENTIAL_MEAN
-	EXPONENTIAL_LINEAR_REGRESSION,            //!< EXPONENTIAL_LINEAR_REGRESSION
-	PARETO,                       //!< PARETO
-	PARETO_LINEAR_REGRESSION,     //!< PARETO_LINEAR_REGRESSION
-	PARETO_MAXIMUM_LIKEHOOD,      //!< PARETO_MAXIMUM_LIKEHOOD
-	CAUCHY,                       //!< CAUCHY
-	CONSTANT,                     //!< CONSTANT
-	SINGLE_PACKET,                //!< SINGLE_PACKET
-	NO_MODEL                      //!< NO_MODEL
-} stochastic_functions;
 
 /**
  *
@@ -162,128 +144,13 @@ public:
 	}
 	std::string strModelName() const
 	{
-		std::string strRet;
-
-		if (m_modelName == WEIBULL)
-		{
-			strRet = "weibull";
-		}
-		else if (m_modelName == NORMAL)
-		{
-			strRet = "normal";
-		}
-		else if (m_modelName == EXPONENTIAL)
-		{
-			strRet = "exponential";
-		}
-		else if (m_modelName == EXPONENTIAL_LINEAR_REGRESSION)
-		{
-			strRet = "exponential-lr";
-		}
-		else if (m_modelName == EXPONENTIAL_MEAN)
-		{
-			strRet = "exponential-me";
-		}
-		else if (m_modelName == PARETO)
-		{
-			strRet = "pareto";
-		}
-		else if (m_modelName == PARETO_LINEAR_REGRESSION)
-		{
-			strRet = "pareto-lr";
-		}
-		else if (m_modelName == PARETO_MAXIMUM_LIKEHOOD)
-		{
-			strRet = "pareto-ml";
-		}
-		else if (m_modelName == CAUCHY)
-		{
-			strRet = "cauchy";
-		}
-		else if (m_modelName == CONSTANT)
-		{
-			strRet = "constant";
-		}
-		else if (m_modelName == SINGLE_PACKET)
-		{
-			strRet = "single-packet";
-		}
-		else if (m_modelName == NO_MODEL)
-		{
-			strRet = "no-model-selected";
-		}
-		else
-		{
-			//TODO
-		}
-
-		return (strRet);
+		return (stochasticModelInfo(m_modelName).label);
 	}
 
 	// <TESTED>
 	void strModelName(char* cStr) const
 	{
-		//MESSER_LOG_INIT(LOG_LEVEL_SF);
-
-		if (m_modelName == WEIBULL)
-		{
-			strcpy(cStr, LABEL_WEIBULL);
-		}
-		else if (m_modelName == NORMAL)
-		{
-			strcpy(cStr, LABEL_NORMAL);
-		}
-		else if (m_modelName == EXPONENTIAL)
-		{
-			strcpy(cStr, LABEL_EXPONENTIAL);
-		}
-		else if (m_modelName == EXPONENTIAL_LINEAR_REGRESSION)
-		{
-			strcpy(cStr, LABEL_EXPONENTIAL_LINEAR_REGRESSION);
-		}
-		else if (m_modelName == EXPONENTIAL_MEAN)
-		{
-			strcpy(cStr, LABEL_EXPONENTIAL_MEAN);
-		}
-		else if (m_modelName == PARETO)
-		{
-			strcpy(cStr, LABEL_PARETO);
-		}
-		else if (m_modelName == PARETO_LINEAR_REGRESSION)
-		{
-			strcpy(cStr, LABEL_PARETO_LINEAR_REGRESSION);
-		}
-		else if (m_modelName == PARETO_MAXIMUM_LIKEHOOD)
-		{
-			strcpy(cStr, LABEL_PARETO_MAXIMUM_LIKEHOOD);
-		}
-		else if (m_modelName == CAUCHY)
-		{
-			strcpy(cStr, LABEL_CAUCHY);
-		}
-		else if (m_modelName == CONSTANT)
-		{
-			strcpy(cStr, LABEL_CONSTANT);
-		}
-		else if (m_modelName == SINGLE_PACKET)
-		{
-			strcpy(cStr, LABEL_SINGLE_PACKET);
-		}
-		else if (m_modelName == NO_MODEL)
-		{
-			strcpy(cStr, LABEL_NO_MODEL);
-		}
-		else
-		{
-			fprintf(stderr,
-					"Error: No valid stochastic model. m_modelName=`%d`. Returning default value: `%s`\n",
-					m_modelName, LABEL_NO_MODEL);
-			//MESSER_CRIT(
-			//		"Error: No valid stochastic model. m_modelName=`%d`. Returning default value: `%s`  @<%s, %s>",
-			//		m_modelName, LABEL_NO_MODEL);
-		}
-
-		//MESSER_LOG_END();
+		strcpy(cStr, stochasticModelInfo(m_modelName).label);
 	}
 	stochastic_functions modelName() const
 	{
@@ -482,68 +349,17 @@ public:
 	int set(const std::string& modelStr, double param1, double param2, double aic,
 			double bic)
 	{
-		stochastic_functions sf;
-		int setRet = 0;
-
-		if (modelStr == std::string(LABEL_WEIBULL))
-		{
-			sf = WEIBULL;
-		}
-		else if (modelStr == std::string(LABEL_NORMAL))
-		{
-			sf = NORMAL;
-		}
-		else if (modelStr == std::string(LABEL_EXPONENTIAL))
-		{
-			sf = EXPONENTIAL;
-		}
-		else if (modelStr == std::string(LABEL_EXPONENTIAL_LINEAR_REGRESSION))
-		{
-			sf = EXPONENTIAL_LINEAR_REGRESSION;
-		}
-		else if (modelStr == std::string(LABEL_EXPONENTIAL_MEAN))
-		{
-			sf = EXPONENTIAL_MEAN;
-		}
-		else if (modelStr == std::string(LABEL_PARETO))
-		{
-			sf = PARETO;
-		}
-		else if (modelStr == std::string(LABEL_PARETO_LINEAR_REGRESSION))
-		{
-			sf = PARETO_LINEAR_REGRESSION;
-		}
-		else if (modelStr == std::string(LABEL_PARETO_MAXIMUM_LIKEHOOD))
-		{
-			sf = PARETO_MAXIMUM_LIKEHOOD;
-		}
-		else if (modelStr == std::string(LABEL_CAUCHY))
-		{
-			sf = CAUCHY;
-		}
-		else if (modelStr == std::string(LABEL_CONSTANT))
-		{
-			sf = CONSTANT;
-		}
-		else if (modelStr == std::string(LABEL_SINGLE_PACKET))
-		{
-			sf = SINGLE_PACKET;
-		}
-		else if (modelStr == std::string(LABEL_NO_MODEL))
-		{
-			sf = NO_MODEL;
-		}
-		else
+		const StochasticModelInfo* info = stochasticModelInfo(modelStr);
+		if (info == NULL)
 		{
 			fprintf(stderr,
 					"Error: No valid stochastic model name `%s`. Setting default value: `%s`\n",
 					modelStr.c_str(), LABEL_NO_MODEL);
-			setRet = -1;
-			sf = NO_MODEL;
+			set(NO_MODEL, param1, param2, aic, bic);
+			return (-1);
 		}
-		set(sf, param1, param2, aic, bic);
-
-		return (setRet);
+		set(info->id, param1, param2, aic, bic);
+		return (0);
 	}
 
 	/**
@@ -653,73 +469,12 @@ public:
 	 */
 	double getRandom(unsigned seed)
 	{
-
-		//MESSER_LOG_INIT(LOG_LEVEL_SF);
-		double retVal = .0;
-
-		std::ranlux48 generator(seed);
-		if (m_modelName == WEIBULL)
-		{
-			// (alpha, beta) = (shape, scale) = (a, b)
-			std::weibull_distribution<double> distribution(m_param1, m_param2);
-			retVal = distribution(generator);
-		}
-		else if (m_modelName == NORMAL)
-		{
-			// (mu, std) = (mean, standar_deviation)
-			std::normal_distribution<double> distribution(m_param1, m_param2);
-			retVal = distribution(generator);
-		}
-		else if ((m_modelName == EXPONENTIAL)
-				|| (m_modelName == EXPONENTIAL_LINEAR_REGRESSION)
-				|| (m_modelName == EXPONENTIAL_MEAN))
-		{
-			std::exponential_distribution<double> distribution(m_param1);
-			retVal = distribution(generator);
-		}
-		else if ((m_modelName == PARETO)
-				|| (m_modelName == PARETO_LINEAR_REGRESSION)
-				|| (m_modelName == PARETO_MAXIMUM_LIKEHOOD))
-		{
-			// No std function offered in C++ standar library, so we use
-			// Exponential to Pareto transformation
-			// https://en.wikipedia.org/wiki/Pareto_distribution#Relation_to_the_exponential_distribution
-			// It says that if X is a Pareto random variable and Y is
-			// a exponential ramdom variable, with rate parameter alpha:
-			// X = x_m * exp(Y)
-			// therefore, after the transformation, we have:
-			// alpha === lambda,
-			std::exponential_distribution<double> distribution(m_param1);
-			retVal = m_param2 * exp(distribution(generator));
-		}
-		else if (m_modelName == CAUCHY)
-		{
-			//http://www.cplusplus.com/reference/random/cauchy_distribution/cauchy_distribution/
-			//https://en.wikipedia.org/wiki/Cauchy_distribution
-			// a === location(x0), b === scale(gamma)
-			std::cauchy_distribution<double> distribution(m_param2, m_param1);
-			retVal = distribution(generator);
-		}
-		else if ((m_modelName == CONSTANT) || (m_modelName == SINGLE_PACKET))
-		{
-			retVal = m_param1;
-		}
-		else if (m_modelName == NO_MODEL)
-		{
-			retVal = 0;
-		}
-		else
-		{
-			fprintf(stderr,
-					"Error: No valid stochastic model (It is `%s)`. Returning default value: `%f`\n",
-					this->strModelName().c_str(), .0);
-			//MESSER_CRIT(
-			//		"Error: No valid stochastic model (It is `%s)`. Returning default value: `%f`  @<%s, %s>",
-			//		this->strModelName().c_str(), .0);
-		}
-
-		//MESSER_LOG_END();
-		return (retVal);
+		// the draw itself is the one of the generators (StochasticSampler)
+		std::mt19937_64 generator(seed);
+		const DistributionFamily* family =
+				stochasticModelInfo(m_modelName).family;
+		return ((family == NULL) ? .0 :
+						family->sample(generator, m_param1, m_param2));
 	}
 
 	void unity_tests()
