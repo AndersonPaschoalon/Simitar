@@ -14,9 +14,9 @@ namespaces, and the repository no longer versions build outputs. The
 decisions and measurements are in
 `Docs/technical-report/TechnicalReport.md`; the release names are in
 `Docs/Releases.md`. Known issues: with heavy-tailed fits whose shape is
-below one (`pareto-ml`, `weibull`), an "on" period either sends far fewer
-packets than captured (`--flow-termination-criteria timeout`, the default)
-or practically never ends (`packet-count`); only the D-ITG engine reads
+below one (`pareto-ml`, `weibull`), an "on" period sends far fewer
+packets than captured unless it may extend practically forever
+(`--flow-termination-criteria`); only the D-ITG engine reads
 the `.ms.xml` descriptors correctly, so the other engines must use the
 `.sec.xml` ones. The release has not been tagged yet. Earlier
 releases are listed on the GitHub releases page.
@@ -57,11 +57,21 @@ releases are listed on the GitHub releases page.
   delays, and stops at the end of the window, logging the packets sent
   against the packets expected. It used to send the packets of the whole
   flow at once, in every period, with a fixed size.
-- **`simitar-gen -c/--flow-termination-criteria timeout|packet-count`.**
-  What ends an "on" period when the drawn intervals do not fit in it:
-  `timeout` (default) keeps the captured duration and drops the packets
-  left; `packet-count` keeps the captured number of packets and extends the
-  period as needed.
+- **`simitar-gen -c/--flow-termination-criteria timeout|compromise|packet-count`
+  and `-k/--max-window-extension <k>`.** What ends an "on" period when the
+  drawn intervals do not fit in it, as a limit on how far the period may
+  extend: `timeout` (default) keeps the captured duration (k = 1) and drops
+  the packets left; `compromise` lets the period last up to k times its
+  captured duration (default k = 2); `packet-count` keeps every captured
+  packet, however long it takes.
+- **Linear regression in closed form.** The four models fitted by linear
+  regression (Weibull, Exponential LR, Pareto LR, Cauchy) share one exact
+  least-squares fit, `linearRegression`, and are each described by their
+  linearization (`LinearizedModel`); the gradient descent (fixed step, 1500
+  iterations, no convergence test) is gone. Their parameters change: on
+  `lgw10s`, the selected model of 1 flow out of 108 changes, and the
+  analysis is about 40% faster. The descriptors in `data/xml/` were not
+  regenerated.
 - **`simitar-gen -s/--seed <n>`.** Each flow derives its own seed from
   it, so a run can be repeated; without it, the seed comes from the
   operating system and is logged.

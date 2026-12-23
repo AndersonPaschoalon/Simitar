@@ -32,10 +32,12 @@ reproducible seed and a timer that combines `select()` with polling. On a
 and sends 83.3% of the captured packets: more than 98% for the light-tailed
 models, and much less for the heavy-tailed fits with a shape parameter
 below one, whose draws exceed the "on" window. Rather than overriding the
-models the criterion selects, we expose this trade-off as an option: an
-"on" period ends either at its captured duration or at its captured
-number of packets. We also found that the Cauchy fit of the C++ code never
-worked, because of an octal literal, and fixed it. We also assess the
+models the criterion selects, we expose this trade-off as one parameter,
+a limit on how far an "on" period may extend beyond its captured
+duration, from no extension to as long as its captured packets need. We
+also found that the Cauchy fit of the C++ code never worked, because of
+an octal literal, and replaced the gradient descent shared by the
+linear-regression fits with an exact least-squares solution. We also assess the
 modeling of the "on" and "off" periods, which the code accommodates
 without structural changes but which our traces cannot support
 statistically.
@@ -72,13 +74,16 @@ Our contributions are the following:
 - a build from a fresh clone with CMake and uv, with the system packages
   listed in one file (Section 3.2);
 - the fix of the buffer overflows that crashed the trace analyzer on
-  large traces, with an analysis of their root cause (Section 3.3);
+  large traces, with an analysis of their root cause, and of the Cauchy
+  fit, which never worked in the C++ code (Section 3.3);
+- one least-squares regression, in closed form, shared by the four
+  models fitted by linear regression (Section 3.4);
 - a library organized in namespaces that separate the modeling, the
-  generator engines, the database, and the utilities (Section 3.4);
+  generator engines, the database, and the utilities (Section 3.5);
 - a libtins engine driven by the stochastic models, with a reproducible
-  seed and an accurate timer (Section 3.5);
+  seed and an accurate timer (Section 3.6);
 - an assessment of the modeling of the "on" and "off" periods
-  (Section 3.6);
+  (Section 3.7);
 - measurements of the analyzer and the generator on the traces of the
   repository (Section 4).
 
@@ -124,7 +129,7 @@ fits them, and the meaning of their parameters.**
 | `normal` | moments | mean μ | standard deviation σ |
 | `exponential-me`, `exponential-lr` | mean, linear regression | rate λ | — |
 | `pareto-ml`, `pareto-lr` | maximum likelihood, linear regression | shape α | scale x_m |
-| `cauchy` | linear regression (gradient descent) | scale γ | location x_0 |
+| `cauchy` | linear regression | scale γ | location x_0 |
 | `constant` | mean | value | — |
 | `single-packet`, `no-model` | — | — | — |
 
@@ -163,8 +168,10 @@ We started from the last commit of the main branch (2019). On Linux Mint
 We kept every modeling algorithm of the analyzer: the CTD it writes on
 the traces of the repository is the same, byte for byte, before and after
 this work, except for the fixes of Section 3.3 (the model name
-`pareto-lr` and the parameters of the Cauchy fit). The only part we rewrote
-is the libtins engine, whose design was never finished. The version, now
+`pareto-lr` and the parameters of the Cauchy fit) and for the exact
+regression of Section 3.4, which changes the parameters of the four models
+fitted by linear regression. The only part we rewrote is the libtins
+engine, whose design was never finished. The version, now
 `0.5.0.0`, is declared once, in `SIMITAR/CMakeLists.txt`.
 
 ### 3.2 Build and dependencies
@@ -218,7 +225,7 @@ tshark remains a system dependency, since PyShark runs it.
 Python caches, and the LaTeX intermediates from version control, and
 listed them in `.gitignore`. We did not rewrite the history.
 
-### 3.3 Buffer overflows of the analyzer
+### 3.3 Defects of the analyzer
 
 The analyzer writes the CTD in `NetworkTrace::writeToFile`. The original
 function formatted every value with `sprintf` into fixed-size `char`
@@ -287,20 +294,67 @@ thesis traces. The fix changes the selected model of no flow, on the
 the seven candidates to the sixth in 47 of the 108 fitted flows of
 `lgw10s`.
 
-### 3.4 Namespaces
+### 3.4 The linear regressions
+
+Four models are fitted by linear regression: Weibull, Exponential (LR),
+Pareto (LR), and Cauchy. Each one linearizes its CDF: with t the sorted
+samples and F their empirical CDF, some x = h(t) and y = g(F) lie on a
+straight line whose intercept and slope give the parameters
+(`paschoalon-masters-thesis`, Chapter 4). The original code shared one
+gradient descent among the four, with a fixed step (0.01), a fixed number
+of iterations (1500), and no convergence test, which a comment of the
+author had already flagged. Each model then repeated the same steps
+around it: the feature matrix, the conversion of the line into
+parameters, the fallback to default parameters, and the information
+criteria.
+
+The thesis describes the regression as the method, not the gradient
+descent; the latter was a choice of implementation. We therefore
+separated the two concerns. `linearRegression` fits the line by ordinary
+least squares, in closed form: one pass over the data, nothing to tune,
+and no possible divergence; it reports when the line is undefined (a
+constant x, fewer than two points, or non-finite values). A model is now
+only a `LinearizedModel`: its family, its h and g, the conversion of the
+line into its parameters, with the domain checks (for instance γ > 0 for
+the Cauchy fit), and its defaults. One function, `linearizedFitting`,
+fits any of them. When the line or the parameters are invalid, the model
+takes its defaults, and the information criteria rank it as they rank
+every other fit; the defaults are values the prototype found on one of
+the thesis traces, and they rarely survive the ranking.
+
+The exact least-squares line is not the same as the line the gradient
+descent reached after 1500 steps, so the parameters of these four models
+change. We checked the new ones against an independent implementation
+(`numpy.polyfit`, on the sample of the unit test), which agrees to ten
+digits, and updated the expected values of the unit test, which came from
+the unconverged descent. Two remarks qualify the change. First, the
+least-squares line in the linearized space is not the maximum of the
+likelihood, and the information criteria judge the likelihood. The
+unconverged descent, which starts from a zero line and stops early,
+acted as an involuntary regularization, and its fits sometimes had a
+better AIC: on the 108 fitted flows of `lgw10s`, the exact line has the
+better AIC in 137 of the 224 comparisons where the two differ, and the
+descent in 87; for the Cauchy fit, the exact line wins 51 of 53. Second,
+the effect on the selection is small: on `lgw10s`, the selected model
+changes for one flow (from `pareto-ml` to `weibull`), and on `skype` for
+none. The analysis of `lgw10s` takes 204 s instead of 330 s. The
+descriptors already in the repository were not regenerated: they remain
+valid outputs of the previous version.
+
+### 3.5 Namespaces
 
 The 38 source files of the library were in one folder. They are now in
 four, each with its own namespace inside `simitar`:
 
 - `core/` (`simitar::core`): the business logic, that is, the CTD
   (`NetworkTrace`, `NetworkFlow`), the modeling (`DataProcessor`,
-  `StochasticModelFit`), the sampler of Section 3.5, and `Protocol`;
+  `StochasticModelFit`), the sampler of Section 3.6, and `Protocol`;
   `Defines.h` holds the common types in `simitar` itself;
 - `flows/` (`simitar::flows`): the engines (`DummyFlow`, `IperfFlow`,
   `DitgFlow`, `TinsFlow`) and the factory that creates them;
 - `db/` (`simitar::db`): the access to the SQLite database;
 - `utils/` (`simitar::utils`): helper functions, CSV files, logging
-  macros, regression-test helpers, the timer of Section 3.5, and the
+  macros, regression-test helpers, the timer of Section 3.6, and the
   workspace settings.
 
 The includes name the folder (`#include "core/NetworkTrace.h"`). The move
@@ -308,7 +362,7 @@ did not change the behavior: the CTD written by the analyzer and the
 packets sent by the generator, with the same seed, are identical before
 and after it.
 
-### 3.5 The libtins engine
+### 3.6 The libtins engine
 
 **Flow of control.** The thread of each flow runs the loop of
 `DummyFlow::flowStart`, shared by every engine: it waits for the start
@@ -372,18 +426,26 @@ the inter-packet times of the whole flow, not of a single "on" period.
 In a short period, the drawn intervals may add up to more than its
 duration before the captured number of packets is reached. The engine
 must then give up either the duration of the period or its number of
-packets, and `simitar-gen -c/--flow-termination-criteria` chooses which:
+packets. We express the choice as a limit k on the extension of the
+window: the period may last up to k times its captured duration (plus
+the delays above), and it ends when its captured number of packets has
+been sent or when the next packet would fall beyond the limit. The option
+`simitar-gen -c/--flow-termination-criteria` names three points of this
+curve:
 
-- `timeout`, the default: the window ends at the duration of the period
-  (extended as above), and the remaining packets are not sent, an
-  accepted loss;
-- `packet-count`: the period ends when its captured number of packets has
-  been sent, and the window grows to hold every drawn interval.
+- `timeout`, the default, is k = 1: the window ends at the duration of the
+  period, and the remaining packets are not sent, an accepted loss;
+- `compromise` is a finite k > 1, set with `-k/--max-window-extension`
+  (2 by default): the period may grow, but always ends;
+- `packet-count` is k = ∞: the period ends only when its captured number
+  of packets has been sent.
+
+The three share one rule in the engine, and only the limit differs.
 
 We considered, and rejected, removing the loss in the analyzer, by
 rejecting or truncating the heavy-tailed fits: the model of each flow is
 the one the information criterion selects, and that choice is the core of
-SIMITAR (`aic-bic-inter-packet-models`). In both modes the engine logs
+SIMITAR (`aic-bic-inter-packet-models`). In every mode the engine logs
 how many packets it sent out of how many were expected. The
 comparison with the window is made in seconds, as a floating-point
 number, before converting to a clock duration: a draw from a heavy tail
@@ -399,7 +461,7 @@ is invalid"); every frame is sent at layer 2. The server mode of the
 libtins engine remains empty: libtins writes frames to the interface and
 needs no receiver.
 
-### 3.6 The "on" and "off" periods
+### 3.7 The "on" and "off" periods
 
 The second unfinished feature is a stochastic model of the "on" and
 "off" periods of each flow, in place of the replay of the captured
@@ -420,7 +482,7 @@ generator, the loop of `DummyFlow::flowStart` would draw the durations
 instead of reading the next captured one. Two decisions would remain:
 when a flow stops (today, at the end of its captured periods; with
 models, at its captured duration), and how many packets each period
-holds (with models, the window of Section 3.5 is enough, with no limit on
+holds (with models, the window of Section 3.6 is enough, with no limit on
 the number of packets).
 
 The data, however, do not support it. The analyzer fits a model only to
@@ -481,7 +543,7 @@ of the model, and the coefficient of variation is that of the family
 Pareto distribution with α ≤ 1 has an infinite mean, and a Weibull with a
 shape of 0.12 has a mean nearly two million times its median: a few draws
 exceed the whole window, which then ends. This is the accepted loss of
-the `timeout` mode (Section 3.5); its size reflects the fit itself, which
+the `timeout` mode (Section 3.6); its size reflects the fit itself, which
 matches the shape of the distribution, not its mean, the same lesson we
 drew from OpenLiTGen.
 
@@ -491,9 +553,13 @@ and 500), over 10.0 s, as captured. The two heavy-tailed flows do not end
 within five minutes: the Pareto flow stopped after 6 packets, waiting for
 a drawn interval of hours, and the Weibull flow sent 52 packets over 70 s
 before a similar draw. With such fits, `packet-count` preserves the
-number of packets only in principle, and `timeout` is the practical
-choice. A rule in between, which ends a period once most of its packets
-or most of its duration are reached, is left for future work.
+number of packets only in principle.
+
+The `compromise` mode, with its default k = 2, keeps the best of both on
+these four flows: the exponential and normal flows send all their
+packets (802 and 500) in about 10 s, and the heavy-tailed flows end as in
+the `timeout` mode, with the same 4 and 22 packets, because the draws that
+stop them exceed any reasonable limit.
 
 The constant model motivated the tolerance of the window: before it,
 the flows of the `lgw10s` trace with a constant model sent 86.7% of their
@@ -507,32 +573,43 @@ with seed 7. Every flow ran to its end, with no error, in about 10 s.
 Table 4.2 groups the flows by the selected inter-packet model.
 
 **Table 4.2 — `lgw10s`, seed 7: packets sent out of the captured packets,
-per selected inter-packet model.**
+per selected inter-packet model, in the `timeout` mode (k = 1) and in the
+`compromise` mode with k = 2.**
 
-| Selected model | Packets sent |
-|---|---|
-| `single-packet` | 100% |
-| `normal` | 99.7% |
-| `exponential-me` | 99.7% |
-| `constant` | 98.4% |
-| `pareto-ml` (59 flows) | 27.0% |
-| `weibull` (10 flows) | 8.8% |
-| **all flows** | **83.3%** |
+| Selected model | `timeout` | `compromise`, k = 2 |
+|---|---|---|
+| `single-packet` | 100% | 100% |
+| `normal` | 99.7% | 100% |
+| `exponential-me` | 99.7% | 100% |
+| `constant` | 98.4% | 98.6% |
+| `pareto-ml` (59 flows) | 27.0% | 28.2% |
+| `weibull` (10 flows) | 8.8% | 12.7% |
+| **all flows** | **83.3%** | **83.8%** |
 
-The loss is concentrated in the 69 flows with heavy-tailed fits.
+The loss is concentrated in the 69 flows with heavy-tailed fits. Doubling
+the window recovers the few packets that the light-tailed models lost at
+the end of their periods, but barely changes the heavy-tailed ones: a
+larger k cannot hold a draw of hours. Choosing k, or the mode, requires a
+metric of the quality of the generated traffic, which we discuss in
+Section 5.
 
 ### 4.4 The analyzer
 
 The analyzer completes the `lgw10s` trace, on which the original code
-aborted, in 5 min 30 s with a peak memory of 34 MB, and the `skype` trace
-in 0.2 s. The time of `lgw10s` grows with its number of flows; we did not
-profile it. On the traces the original code could process, the CTD is
+aborted, with a peak memory of 34 MB: in 5 min 30 s with the gradient
+descent, and in 3 min 24 s with the exact regression of Section 3.4. It
+processes the `skype` trace in 0.2 s. The time of `lgw10s` grows with its
+number of flows; we did not profile it. Before the change of the
+regression, the CTD of the traces the original code could process was
 identical to the one it wrote (Section 3.3).
 
 ### 4.5 Tests and round trip
 
-All the unit tests pass. "All fitting", which failed since 2017, passes
-since the fix of the Cauchy fit (Section 3.3). The test "Read and Write to
+All the unit tests pass. "All fitting", which failed since 2017, passed
+after the fix of the Cauchy fit (Section 3.3); its expected parameters for
+the four regressions are now the exact least-squares lines (Section 3.4),
+and the test of the gradient descent gave way to a test of the
+regression. The test "Read and Write to
 the XML" failed because its fixture still had an attribute the CTD no
 longer writes (`trafficGenEngine`); we fixed the fixture.
 
@@ -554,9 +631,14 @@ from the models the analyzer selects. With a light-tailed model, the
 generated intervals have the mean and the variability of the model, and
 the run is reproducible from its seed. The heavy-tailed fits selected by
 the criterion lose most of their packets when the duration of each "on"
-period is kept, and do not end when its number of packets is kept; the
-user chooses between the two, and a rule in between is the main point we
-leave open. The
+period is kept, and do not end when its number of packets is kept; a
+limit k on the extension of the window spans the two, and the user
+chooses it. Choosing k well, like choosing between the models, needs a
+measure of the quality of the generated traffic. The thesis compared
+traces by their Hurst exponent, among other metrics, but kept it outside
+the generator; a natural next step is to close that loop, adjusting
+parameters such as k while the traffic is generated, so that the Hurst
+exponent of the synthetic traffic approaches that of the capture. The
 stochastic modeling of the "on" and "off" periods fits the code but not
 our traces, and would require longer captures or a model per class of
 flow. With this release, the project is closed; its ideas continue in
@@ -596,7 +678,9 @@ docstring escape; root privilege only for live captures; the sniffer's
 log files untracked.
 
 **A.4 Analyzer: fixes.** `almost_zero` of the Cauchy fit was the octal
-literal `000001`, now `0.000001`; `NetworkTrace::writeToFile` without fixed
+literal `000001`, now `0.000001`; the gradient descent, its cost function
+and feature matrices replaced by `linearRegression` (closed form) and
+`linearizedFitting`, with one `LinearizedModel` per model (Section 3.4); `NetworkTrace::writeToFile` without fixed
 buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for the lists read from the XML;
 `SimitarWorkspace` with `std::string`; destructor of `NetworkFlow`;
 `pareto-lt` corrected to `pareto-lr`; default CTD format back to v1; v2
@@ -604,15 +688,16 @@ label without the trailing space; clear error on a format mismatch;
 packet-size models sorted by the criterion (Section 3.3).
 
 **A.5 Library: namespaces.** Folders `core/`, `flows/`, `db/`, `utils/`
-and the namespaces of Section 3.4; no change of behavior.
+and the namespaces of Section 3.5; no change of behavior.
 
 **A.6 Generator: libtins engine rewritten.** New `StochasticSampler`
 (`core/`) and `PreciseTimer` (`utils/`); `TinsFlow::flowGenerate` as in
-Section 3.5; seed per flow (`NetworkFlow::setRandomSeed`,
+Section 3.6; seed per flow (`NetworkFlow::setRandomSeed`,
 `NetworkTrace::setRandomSeed`) and `simitar-gen -s/--seed`; the dummy
 engine waits with `PreciseTimer`, which also fixes an uninitialized
 variable of its former polling mode. `simitar-gen
--c/--flow-termination-criteria timeout|packet-count`
+-c/--flow-termination-criteria timeout|compromise|packet-count` and
+`-k/--max-window-extension`
 (`NetworkFlow::setTerminationCriterion`,
 `NetworkTrace::setTerminationCriterion`).
 
@@ -629,18 +714,14 @@ deprecated `trafficGenEngine` attribute.
 We leave the following points open, in the order in which we would
 address them.
 
-1. **A termination rule between time and packets** (Section 4.2): for
-   instance, end a period once 80% of its packets are sent after its
-   duration has passed, or once 80% of its duration has passed after its
-   packets are sent.
-2. **The linear regressions** run a gradient descent with a fixed step and
-   number of iterations, and no convergence test. The four fits that use
-   it share the regression but each repeats its own linearization,
-   fallback to default parameters and information criteria; one generic
-   fit, parameterized by the linearization of each model, would remove
-   the repetition, and a step control or the closed-form solution of the
-   least squares would guarantee convergence. The closed form would change
-   the parameters of these four models in every CTD.
+1. **A metric to calibrate the generator** (Sections 4.3 and 5): the
+   limit k, and the termination criterion itself, are chosen without a
+   measure of the quality of the generated traffic. The Hurst exponent of
+   the capture is a candidate target for a feedback loop.
+2. **A robust Cauchy model**: the location and scale of a Cauchy
+   distribution can be estimated by the median and half the
+   interquartile range; this would be a new candidate model, competing in
+   the information criteria with the regression fit.
 3. **Time scale of the CTD in milliseconds.** The analyzer writes one CTD
    in seconds (`.sec.xml`) and one in milliseconds (`.ms.xml`), but only
    the D-ITG engine sets the millisecond scale: the other engines read a
