@@ -17,11 +17,11 @@ using namespace simitar::statistics;
 DataProcessor::DataProcessor()
 {
 	//m_time_scale = seconds;
-	m_time_scale = 1.0;
-	m_min_on_time = 0.1;
-	m_session_cut_time = 30.0;
-	informationCriterionParam = "aic";
-	m_fitter.configure(m_time_scale, 30, informationCriterionParam);
+	this->m_time_scale = 1.0;
+	this->m_min_on_time = 0.1;
+	this->m_session_cut_time = 30.0;
+	this->informationCriterionParam = "aic";
+	this->m_fitter.configure(this->m_time_scale, 30, this->informationCriterionParam);
 }
 
 DataProcessor::DataProcessor(time_scale timeScale, time_sec minOnTime,
@@ -29,24 +29,24 @@ DataProcessor::DataProcessor(time_scale timeScale, time_sec minOnTime,
 		const std::string& criterion)
 {
 	if (timeScale == milliseconds)
-		m_time_scale = 1000.0;
+		this->m_time_scale = 1000.0;
 	else
-		m_time_scale = 1.0;
+		this->m_time_scale = 1.0;
 
 	if (criterion == "aic")
-		informationCriterionParam = "aic";
+		this->informationCriterionParam = "aic";
 	else if (criterion == "bic")
-		informationCriterionParam = "bic";
+		this->informationCriterionParam = "bic";
 	else
 	{
 		cerr << "\nInvalid criterion or no criterion selected: " << criterion
 				<< endl << "Selecting default criterion: AIC\n";
-		informationCriterionParam = "aic";
+		this->informationCriterionParam = "aic";
 	}
-	m_min_on_time = m_time_scale * minOnTime;
-	m_session_cut_time = m_time_scale * sessionCutTime;
-	m_fitter.configure(m_time_scale, minNumberOfPackets,
-			informationCriterionParam);
+	this->m_min_on_time = this->m_time_scale * minOnTime;
+	this->m_session_cut_time = this->m_time_scale * sessionCutTime;
+	this->m_fitter.configure(this->m_time_scale, minNumberOfPackets,
+			this->informationCriterionParam);
 }
 
 DataProcessor::~DataProcessor()
@@ -58,12 +58,12 @@ void DataProcessor::getConfiguration(time_scale timeScale, string& timeScaleStr,
 		time_sec& minOnTime, time_sec& sessionCutTime, string& criterion)
 {
 
-	if (int(m_time_scale) == 1000)
+	if (int(this->m_time_scale) == 1000)
 	{
 		timeScaleStr = "miliseconds";
 		timeScale = milliseconds;
 	}
-	else if (int(m_time_scale) == 1)
+	else if (int(this->m_time_scale) == 1)
 	{
 		timeScaleStr = "seconds";
 		timeScale = seconds;
@@ -71,14 +71,14 @@ void DataProcessor::getConfiguration(time_scale timeScale, string& timeScaleStr,
 	else
 	{
 		cerr << "Some problem ocurred getting the time scalle\n"
-				<< "m_timeScale=" << m_time_scale
+				<< "m_timeScale=" << this->m_time_scale
 				<< ", but it should be 1 or 1000" << endl;
 		timeScaleStr = "seconds";
 		timeScale = seconds;
 	}
-	minOnTime = m_min_on_time;
-	sessionCutTime = m_session_cut_time;
-	criterion = informationCriterionParam;
+	minOnTime = this->m_min_on_time;
+	sessionCutTime = this->m_session_cut_time;
+	criterion = this->informationCriterionParam;
 }
 
 int DataProcessor::calculate_v2(const string& experimentName,
@@ -161,7 +161,7 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		//databaseInterface->getFlowData(experimentName, fcounter,
 		//		"frame__time_relative", relativeTime);
 
-		scalar_product(relativeTime, m_time_scale);
+		scalar_product(relativeTime, this->m_time_scale);
 
 		// Evaluate interarriaval  times
 		for (list<time_sec>::iterator it = relativeTime.begin();
@@ -185,7 +185,7 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		for (list<time_sec>::iterator it = interArrival_list.begin();
 				it != interArrival_list.end(); it++)
 		{
-			if (*it < m_session_cut_time)
+			if (*it < this->m_session_cut_time)
 			{
 				interArrival_fileStack.push_back(*it);
 			}
@@ -303,7 +303,7 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		/// reference :
 		/// https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers
 		netFlow->setApplicationProtocol(
-				aplicationProtocol(netFlow->getTransportProtocol(),
+				this->aplicationProtocol(netFlow->getTransportProtocol(),
 						netFlow->getTransportSrcPort(),
 						netFlow->getTransportDstPort()));
 
@@ -312,8 +312,8 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		////////////////////////////////////////////////////////////////////////
 
 		netFlow->setInterDepertureTimeModels(
-				m_fitter.fitModelsInterArrival(interArrival_fileStack,
-						informationCriterionParam));
+				this->m_fitter.fitModelsInterArrival(interArrival_fileStack,
+						this->informationCriterionParam));
 
 		//Session Times
 		vector<time_sec>* onTimes = new vector<time_sec>;
@@ -322,7 +322,7 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		vector<unsigned int>* fileSize = new vector<unsigned int>;
 		//calcOnOff(interArrival_list, 7, 0.1, onTimes, offTimes);
 
-		calcOnOff(interArrival_list, pslist, m_session_cut_time, m_min_on_time,
+		this->calcOnOff(interArrival_list, pslist, this->m_session_cut_time, this->m_min_on_time,
 				onTimes, offTimes, pktCounter, fileSize);
 
 		//netFlow->setInterSessionTimesOnOff(onTimes, offTimes);
@@ -330,8 +330,8 @@ int DataProcessor::calculate_v2(const string& experimentName,
 		netFlow->setSessionTimesOnOff(onTimes, offTimes, pktCounter, fileSize);
 
 		/// Packet size data
-		netFlow->setPacketSizeModel(m_fitter.fitModelsPsSize(psFirstMode),
-				m_fitter.fitModelsPsSize(psSecondMode), nKbytesMode1, nKbytesMode2,
+		netFlow->setPacketSizeModel(this->m_fitter.fitModelsPsSize(psFirstMode),
+				this->m_fitter.fitModelsPsSize(psSecondMode), nKbytesMode1, nKbytesMode2,
 				psFirstMode.size(), psSecondMode.size());
 
 		netFlow->setFlowId(fcounter);
@@ -434,7 +434,7 @@ int DataProcessor::calculate(const string& experimentName,
 		// the experiment
 		databaseInterface->getFlowData(experimentName, fcounter,
 				"frame__time_relative", relativeTime);
-		scalar_product(relativeTime, m_time_scale);
+		scalar_product(relativeTime, this->m_time_scale);
 
 		// Evaluate interarriaval  times
 		for (list<time_sec>::iterator it = relativeTime.begin();
@@ -458,7 +458,7 @@ int DataProcessor::calculate(const string& experimentName,
 		for (list<time_sec>::iterator it = interArrival_list.begin();
 				it != interArrival_list.end(); it++)
 		{
-			if (*it < m_session_cut_time)
+			if (*it < this->m_session_cut_time)
 			{
 				interArrival_fileStack.push_back(*it);
 			}
@@ -612,7 +612,7 @@ int DataProcessor::calculate(const string& experimentName,
 		/// reference :
 		/// https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers
 		netFlow->setApplicationProtocol(
-				aplicationProtocol(netFlow->getTransportProtocol(),
+				this->aplicationProtocol(netFlow->getTransportProtocol(),
 						netFlow->getTransportSrcPort(),
 						netFlow->getTransportDstPort()));
 
@@ -622,8 +622,8 @@ int DataProcessor::calculate(const string& experimentName,
 
 		/// Inter-packet times
 		netFlow->setInterDepertureTimeModels(
-				m_fitter.fitModelsInterArrival(interArrival_fileStack,
-						informationCriterionParam));
+				this->m_fitter.fitModelsInterArrival(interArrival_fileStack,
+						this->informationCriterionParam));
 
 		//Session Times
 		vector<time_sec>* onTimes = new vector<time_sec>;
@@ -632,14 +632,14 @@ int DataProcessor::calculate(const string& experimentName,
 		vector<unsigned int>* fileSize = new vector<unsigned int>;
 		//calcOnOff(interArrival_list, 7, 0.1, onTimes, offTimes);
 
-		calcOnOff(interArrival_list, pslist, m_session_cut_time, m_min_on_time,
+		this->calcOnOff(interArrival_list, pslist, this->m_session_cut_time, this->m_min_on_time,
 				onTimes, offTimes, pktCounter, fileSize);
 
 		netFlow->setSessionTimesOnOff(onTimes, offTimes, pktCounter, fileSize);
 
 		/// Packet size data
-		netFlow->setPacketSizeModel(m_fitter.fitModelsPsSize(psFirstMode),
-				m_fitter.fitModelsPsSize(psSecondMode), nKbytesMode1, nKbytesMode2,
+		netFlow->setPacketSizeModel(this->m_fitter.fitModelsPsSize(psFirstMode),
+				this->m_fitter.fitModelsPsSize(psSecondMode), nKbytesMode1, nKbytesMode2,
 				psFirstMode.size(), psSecondMode.size());
 
 		netFlow->setFlowId(fcounter);
@@ -972,13 +972,13 @@ void DataProcessor::regression_tests()
 {
 	RegressionTests rt = RegressionTests();
 	rt.printHeader("class DataProcessor");
-	rt.printTestResult("QuickSort", test_QuickSort());
-	rt.printTestResult("List Mode", test_Mode());
-	rt.printTestResult("ListToVector", test_list_tocvector());
+	rt.printTestResult("QuickSort", this->test_QuickSort());
+	rt.printTestResult("List Mode", this->test_Mode());
+	rt.printTestResult("ListToVector", this->test_list_tocvector());
 
 
-	rt.printTestResult("calcOnOff times", test_calcOnOff());
-	rt.printTestResult("calcOnOff2 times", test_calcOnOff2());
+	rt.printTestResult("calcOnOff times", this->test_calcOnOff());
+	rt.printTestResult("calcOnOff2 times", this->test_calcOnOff2());
 //rt.wait_int();
 
 }
@@ -1585,7 +1585,7 @@ bool DataProcessor::test_calcOnOff()
 	{
 		list_deltaSample1.push_back(delta_sample_1(i));
 	}
-	calcOnOff(list_deltaSample1, session_cut_time1, min_on_time, &onTimes,
+	this->calcOnOff(list_deltaSample1, session_cut_time1, min_on_time, &onTimes,
 			&offTimes);
 
 	for (i = 0; i < test1_expected_off.size(); i++)
@@ -1635,7 +1635,7 @@ bool DataProcessor::test_calcOnOff()
 		list_deltaSample2.push_back(delta_sample_2(i));
 	}
 
-	calcOnOff(list_deltaSample2, session_cut_time2, min_on_time, &onTimes,
+	this->calcOnOff(list_deltaSample2, session_cut_time2, min_on_time, &onTimes,
 			&offTimes);
 
 	for (i = 0; i < test2_expected_off.size(); i++)
@@ -1682,7 +1682,7 @@ bool DataProcessor::test_calcOnOff()
 		list_deltaSample3.push_back(delta_sample_3(i));
 	}
 
-	calcOnOff(list_deltaSample3, session_cut_time3, min_on_time, &onTimes,
+	this->calcOnOff(list_deltaSample3, session_cut_time3, min_on_time, &onTimes,
 			&offTimes);
 
 	for (i = 0; i < test3_expected_off.size(); i++)
@@ -1730,7 +1730,7 @@ bool DataProcessor::test_calcOnOff()
 		list_deltaSample4.push_back(delta_sample_4(i));
 	}
 
-	calcOnOff(list_deltaSample4, session_cut_time4, min_on_time, &onTimes,
+	this->calcOnOff(list_deltaSample4, session_cut_time4, min_on_time, &onTimes,
 			&offTimes);
 
 	for (i = 0; i < test4_expected_off.size(); i++)
@@ -1807,7 +1807,7 @@ bool DataProcessor::test_calcOnOff2()
 	{
 		list_psListSample1.push_back(psList_sample_1(i));
 	}
-	calcOnOff(list_deltaSample1, list_psListSample1, session_cut_time1,
+	this->calcOnOff(list_deltaSample1, list_psListSample1, session_cut_time1,
 			min_on_time, &onTimes, &offTimes, &pktCounter, &fileSize);
 
 	for (i = 0; i < test1_expected_off.size(); i++)
@@ -1897,7 +1897,7 @@ bool DataProcessor::test_calcOnOff2()
 		list_psListSample2.push_back(psList_sample2(i));
 	}
 
-	calcOnOff(list_deltaSample2, list_psListSample2, session_cut_time2,
+	this->calcOnOff(list_deltaSample2, list_psListSample2, session_cut_time2,
 			min_on_time, &onTimes, &offTimes, &pktCounter, &fileSize);
 	for (i = 0; i < test2_expected_off.size(); i++)
 	{
@@ -1984,7 +1984,7 @@ bool DataProcessor::test_calcOnOff2()
 		list_psListSample3.push_back(psList_sample3(i));
 	}
 
-	calcOnOff(list_deltaSample3, list_psListSample3, session_cut_time3,
+	this->calcOnOff(list_deltaSample3, list_psListSample3, session_cut_time3,
 			min_on_time, &onTimes, &offTimes, &pktCounter, &fileSize);
 	for (i = 0; i < test3_expected_off.size(); i++)
 	{
@@ -2058,7 +2058,7 @@ bool DataProcessor::test_calcOnOff2()
 		list_deltaSample4.push_back(delta_sample_4(i));
 	}
 
-	calcOnOff(list_deltaSample4, session_cut_time4, min_on_time, &onTimes,
+	this->calcOnOff(list_deltaSample4, session_cut_time4, min_on_time, &onTimes,
 			&offTimes);
 
 	for (i = 0; i < test4_expected_off.size(); i++)

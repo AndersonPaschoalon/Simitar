@@ -14,12 +14,12 @@ namespace utils
 
 const std::string& CSVRow::operator [](std::size_t index) const
 {
-	return m_data[index];
+	return this->m_data[index];
 }
 
 std::size_t CSVRow::size() const
 {
-	return m_data.size();
+	return this->m_data.size();
 }
 
 void CSVRow::readNextRow(std::istream& str)
@@ -30,16 +30,16 @@ void CSVRow::readNextRow(std::istream& str)
 	std::stringstream lineStream(line);
 	std::string cell;
 
-	m_data.clear();
+	this->m_data.clear();
 	while (std::getline(lineStream, cell, ','))
 	{
-		m_data.push_back(cell);
+		this->m_data.push_back(cell);
 	}
 	// This checks for a trailing comma with no data after it.
 	if (!lineStream && cell.empty())
 	{
 		// If there was a trailing comma then add an empty element.
-		m_data.push_back("");
+		this->m_data.push_back("");
 	}
 }
 
@@ -63,11 +63,11 @@ CSVIterator::CSVIterator() :
 CSVIterator& CSVIterator::operator ++()
 
 {
-	if (m_str)
+	if (this->m_str)
 	{
-		if (!((*m_str) >> m_row))
+		if (!((*this->m_str) >> this->m_row))
 		{
-			m_str = NULL;
+			this->m_str = NULL;
 		}
 	}
 	return *this;
@@ -82,12 +82,12 @@ CSVIterator CSVIterator::operator ++(int int1)
 
 const CSVRow& CSVIterator::operator *() const
 {
-	return m_row;
+	return this->m_row;
 }
 
 const CSVRow* CSVIterator::operator ->() const
 {
-	return &m_row;
+	return &this->m_row;
 }
 
 bool CSVIterator::operator ==(const CSVIterator& rhs)
@@ -102,21 +102,21 @@ bool CSVIterator::operator !=(const CSVIterator& rhs)
 
 CsvFile::CsvFile(const char* filename): _filename(filename)
 	{
-		_file.open(filename);
-		_loop = CSVIterator(_file);
+		this->_file.open(filename);
+		this->_loop = CSVIterator(this->_file);
 	}
 
 void CsvFile::reset()
 {
-	_file.close();
-	_file.open(_filename);
-	_loop = CSVIterator(_file);
+	this->_file.close();
+	this->_file.open(this->_filename);
+	this->_loop = CSVIterator(this->_file);
 }
 
 bool CsvFile::next_line()
 {
-	++_loop;
-	if (_loop != CSVIterator())
+	++this->_loop;
+	if (this->_loop != CSVIterator())
 	{
 		return (true);
 	}
@@ -125,7 +125,7 @@ bool CsvFile::next_line()
 
 std::string CsvFile::column(uint i)
 {
-	std::string column_str = (*_loop)[i];
+	std::string column_str = (*this->_loop)[i];
 	return column_str;
 }
 

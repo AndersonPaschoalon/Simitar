@@ -28,80 +28,80 @@ const char * StochasticModelFit::LABEL_NO_MODEL = "no-model-selected";
 
 StochasticModelFit::StochasticModelFit()
 {
-	m_modelName = NO_MODEL;
-	m_param1 = 0;
-	m_param2 = 0;
-	m_aic = datum::nan;
-	m_bic = datum::nan;
+	this->m_modelName = NO_MODEL;
+	this->m_param1 = 0;
+	this->m_param2 = 0;
+	this->m_aic = datum::nan;
+	this->m_bic = datum::nan;
 }
 
 StochasticModelFit::StochasticModelFit(stochastic_functions sf, double param1, double param2,
 		double aic, double bic)
 {
-	set(sf, param1, param2, aic, bic);
+	this->set(sf, param1, param2, aic, bic);
 }
 
 StochasticModelFit::StochasticModelFit(char* modelStr, double param1, double param2, double aic,
 		double bic)
 {
-	set(modelStr, param1, param2, aic, bic);
+	this->set(modelStr, param1, param2, aic, bic);
 }
 
 StochasticModelFit::StochasticModelFit(const std::string& modelStr, double param1, double param2,
 		double aic, double bic)
 {
-	set(modelStr, param1, param2, aic, bic);
+	this->set(modelStr, param1, param2, aic, bic);
 }
 
 double StochasticModelFit::aic() const
 {
-	return (m_aic);
+	return (this->m_aic);
 }
 
 double StochasticModelFit::bic() const
 {
-	return (m_bic);
+	return (this->m_bic);
 }
 
 std::string StochasticModelFit::strModelName() const
 {
-	return (stochasticModelInfo(m_modelName).label);
+	return (stochasticModelInfo(this->m_modelName).label);
 }
 
 void StochasticModelFit::strModelName(char* cStr) const
 {
-	strcpy(cStr, stochasticModelInfo(m_modelName).label);
+	strcpy(cStr, stochasticModelInfo(this->m_modelName).label);
 }
 
 stochastic_functions StochasticModelFit::modelName() const
 {
-	return (m_modelName);
+	return (this->m_modelName);
 }
 
 double StochasticModelFit::param1() const
 {
-	return (m_param1);
+	return (this->m_param1);
 }
 
 double StochasticModelFit::param2() const
 {
-	return (m_param2);
+	return (this->m_param2);
 }
 
 void StochasticModelFit::set(stochastic_functions sf, double param1, double param2, double aic,
 		double bic)
 {
-	m_modelName = sf;
-	m_param1 = param1;
-	m_param2 = param2;
-	m_aic = aic;
-	m_bic = bic;
+	this->m_modelName = sf;
+	this->m_param1 = param1;
+	this->m_param2 = param2;
+	this->m_aic = aic;
+	this->m_bic = bic;
 }
 
 int StochasticModelFit::set(char* modelStr, double param1, double param2, double aic,
 		double bic)
 {
-	int setRet = set(std::string(modelStr), param1, param2, aic, bic);
+	int setRet = this->set(std::string(modelStr), param1, param2, aic, bic);
 	return (setRet);
 }
 
@@ -114,49 +114,49 @@ int StochasticModelFit::set(const std::string& modelStr, double param1, double p
 		fprintf(stderr,
 				"Error: No valid stochastic model name `%s`. Setting default value: `%s`\n",
 				modelStr.c_str(), LABEL_NO_MODEL);
-		set(NO_MODEL, param1, param2, aic, bic);
+		this->set(NO_MODEL, param1, param2, aic, bic);
 		return (-1);
 	}
-	set(info->id, param1, param2, aic, bic);
+	this->set(info->id, param1, param2, aic, bic);
 	return (0);
 }
 
 void StochasticModelFit::setInforCriterion(information_criterion infoCrit)
 {
-	m_infoCrit = infoCrit;
+	this->m_infoCrit = infoCrit;
 }
 
 bool StochasticModelFit::operator <(const StochasticModelFit& smf) const
 {
-	if (m_infoCrit == AIC)
+	if (this->m_infoCrit == AIC)
 	{
-		return (m_aic < smf.aic());
+		return (this->m_aic < smf.aic());
 	}
 	else
 	{
-		return (m_bic < smf.bic());
+		return (this->m_bic < smf.bic());
 	}
 }
 
 bool StochasticModelFit::operator >(const StochasticModelFit& smf) const
 {
-	if (m_infoCrit == AIC)
+	if (this->m_infoCrit == AIC)
 	{
-		return (m_aic > smf.aic());
+		return (this->m_aic > smf.aic());
 	}
 	else
 	{
-		return (m_bic > smf.bic());
+		return (this->m_bic > smf.bic());
 	}
 }
 
 StochasticModelFit::StochasticModelFit(const StochasticModelFit& other)
 {
-	m_modelName = other.modelName();
-	m_param1 = other.param1();
-	m_param2 = other.param2();
-	m_aic = other.aic();
-	m_bic = other.bic();
+	this->m_modelName = other.modelName();
+	this->m_param1 = other.param1();
+	this->m_param2 = other.param2();
+	this->m_aic = other.aic();
+	this->m_bic = other.bic();
 }
 
 StochasticModelFit& StochasticModelFit::operator=(const StochasticModelFit& other) noexcept
@@ -164,12 +164,12 @@ StochasticModelFit& StochasticModelFit::operator=(const StochasticModelFit& othe
 	if (this != &other)
 	{
 		//m_modelName = other.m_modelName;
-		m_modelName = other.modelName();
-		m_param1 = other.param1();
-		m_param2 = other.param2();
-		m_aic = other.aic();
-		m_bic = other.bic();
-		m_infoCrit = other.m_infoCrit;
+		this->m_modelName = other.modelName();
+		this->m_param1 = other.param1();
+		this->m_param2 = other.param2();
+		this->m_aic = other.aic();
+		this->m_bic = other.bic();
+		this->m_infoCrit = other.m_infoCrit;
 	}
 	else
 	{
@@ -183,15 +183,15 @@ StochasticModelFit& StochasticModelFit::operator=(const StochasticModelFit& othe
 
 void StochasticModelFit::print() const
 {
-	cout << strModelName() << "(" << m_param1 << ", " << m_param1 << ") "
-			<< "aic=" << m_aic << ", bic=" << m_bic << endl;
+	cout << this->strModelName() << "(" << this->m_param1 << ", " << this->m_param1 << ") "
+			<< "aic=" << this->m_aic << ", bic=" << this->m_bic << endl;
 }
 
 double StochasticModelFit::getRandom()
 {
 	unsigned seed =
 			std::chrono::system_clock::now().time_since_epoch().count();
-	return (getRandom(seed));
+	return (this->getRandom(seed));
 }
 
 double StochasticModelFit::getRandom(unsigned seed)
@@ -199,9 +199,9 @@ double StochasticModelFit::getRandom(unsigned seed)
 	// the draw itself is the one of the generators (StochasticSampler)
 	std::mt19937_64 generator(seed);
 	const DistributionFamily* family =
-			stochasticModelInfo(m_modelName).family;
+			stochasticModelInfo(this->m_modelName).family;
 	return ((family == NULL) ? .0 :
-					family->sample(generator, m_param1, m_param2));
+					family->sample(generator, this->m_param1, this->m_param2));
 }
 
 void StochasticModelFit::unity_tests()
@@ -209,8 +209,8 @@ void StochasticModelFit::unity_tests()
 	RegressionTests rt;
 
 	rt.printHeader("class StochasticModelFit");
-	rt.printTestResult("set method", test_set());
-	rt.printTestResult("getRandom method", test_ramdom());
+	rt.printTestResult("set method", this->test_set());
+	rt.printTestResult("getRandom method", this->test_ramdom());
 }
 
 bool StochasticModelFit::test_set()
@@ -262,127 +262,127 @@ bool StochasticModelFit::test_set()
 	//MESSER_DEBUG("charM1=%s  @<%s, %s>", charM1);
 
 	/// char
-	rr = set(charM1, alpha, beta, aa, bb);
+	rr = this->set(charM1, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM1);
 		return (false);
 	}
-	rr = set(charM2, alpha, beta, aa, bb);
+	rr = this->set(charM2, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		return (false);
 	}
-	rr = set(charM3, alpha, beta, aa, bb);
+	rr = this->set(charM3, alpha, beta, aa, bb);
 	if (rr == 0)
 	{
 		return (false);
 	}
-	rr = set(charM4, alpha, beta, aa, bb);
+	rr = this->set(charM4, alpha, beta, aa, bb);
 	if (rr == 0)
 	{
 		return (false);
 	}
 	/// string
-	rr = set(strM1, alpha, beta, aa, bb);
+	rr = this->set(strM1, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		return (false);
 	}
-	rr = set(strM2, alpha, beta, aa, bb);
+	rr = this->set(strM2, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		return (false);
 	}
-	rr = set(strM3, alpha, beta, aa, bb);
+	rr = this->set(strM3, alpha, beta, aa, bb);
 	if (rr == 0)
 	{
 		return (false);
 	}
-	rr = set(strM4, alpha, beta, aa, bb);
+	rr = this->set(strM4, alpha, beta, aa, bb);
 	if (rr == 0)
 	{
 		return (false);
 	}
-	rr = set(charM5, alpha, beta, aa, bb);
+	rr = this->set(charM5, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM5);
 		return (false);
 	}
-	rr = set(charM6, alpha, beta, aa, bb);
+	rr = this->set(charM6, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
 		return (false);
 	}
-	rr = set(charM6, alpha, beta, aa, bb);
+	rr = this->set(charM6, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
 		return (false);
 	}
-	rr = set(charM6, alpha, beta, aa, bb);
+	rr = this->set(charM6, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM6);
 		return (false);
 	}
-	rr = set(charM7, alpha, beta, aa, bb);
+	rr = this->set(charM7, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM7);
 		return (false);
 	}
-	rr = set(charM8, alpha, beta, aa, bb);
+	rr = this->set(charM8, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM8);
 		return (false);
 	}
-	rr = set(charM9, alpha, beta, aa, bb);
+	rr = this->set(charM9, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM9);
 		return (false);
 	}
-	rr = set(charM10, alpha, beta, aa, bb);
+	rr = this->set(charM10, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM10);
 		return (false);
 	}
-	rr = set(charM11, alpha, beta, aa, bb);
+	rr = this->set(charM11, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM11);
 		return (false);
 	}
-	rr = set(charM12, alpha, beta, aa, bb);
+	rr = this->set(charM12, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM12);
 		return (false);
 	}
-	rr = set(charM13, alpha, beta, aa, bb);
+	rr = this->set(charM13, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM13);
 		return (false);
 	}
-	rr = set(charM14, alpha, beta, aa, bb);
+	rr = this->set(charM14, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM14);
 		return (false);
 	}
-	rr = set(charM15, alpha, beta, aa, bb);
+	rr = this->set(charM15, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM15);
 		return (false);
 	}
-	rr = set(charM16, alpha, beta, aa, bb);
+	rr = this->set(charM16, alpha, beta, aa, bb);
 	if (rr < 0)
 	{
 		//MESSER_CRIT("Test error at %s  @<%s, %s>", charM16);

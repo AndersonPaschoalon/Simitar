@@ -14,7 +14,7 @@ namespace core
 
 Protocol::Protocol()
 {
-	m_prot = PROTOCOL__NULL;
+	this->m_prot = PROTOCOL__NULL;
 }
 
 Protocol::~Protocol()
@@ -23,17 +23,17 @@ Protocol::~Protocol()
 
 Protocol::Protocol(const protocol& proto)
 {
-	m_prot = proto;
+	this->m_prot = proto;
 }
 
 Protocol::Protocol(const char* proto)
 {
-	m_prot = cstr2protocol(proto);
+	this->m_prot = this->cstr2protocol(proto);
 }
 
 Protocol::Protocol(const protocol_code& pcode)
 {
-	m_prot = code2protocol(pcode);
+	this->m_prot = this->code2protocol(pcode);
 }
 
 Protocol& Protocol::operator=(const Protocol& rhs) noexcept
@@ -42,7 +42,7 @@ Protocol& Protocol::operator=(const Protocol& rhs) noexcept
 
 	if (this != &rhs)
 	{
-		m_prot = rhs.m_prot;
+		this->m_prot = rhs.m_prot;
 	}
 	else
 	{
@@ -61,23 +61,23 @@ Protocol& Protocol::operator=(const Protocol& rhs) noexcept
 
 protocol Protocol::get()
 {
-	return (m_prot);
+	return (this->m_prot);
 }
 
 void Protocol::get(char* vetc) const
 {
-	protocol2cstr(m_prot, vetc);
+	this->protocol2cstr(this->m_prot, vetc);
 }
 
 void Protocol::print()
 {
-	std::cout << str() << std::endl;
+	std::cout << this->str() << std::endl;
 }
 
 string Protocol::str()
 {
 	char cstr[20];
-	protocol2cstr(m_prot, cstr);
+	this->protocol2cstr(this->m_prot, cstr);
 	return (string(cstr));
 }
 
@@ -86,8 +86,8 @@ void Protocol::regression_tests()
 	RegressionTests rt = RegressionTests();
 
 	rt.printHeader("class Protocol");
-	rt.printTestResult("Get Protocol", test_get_protocol());
-	rt.printTestResult("Get Protocol Char", test_get_char());
+	rt.printTestResult("Get Protocol", this->test_get_protocol());
+	rt.printTestResult("Get Protocol Char", this->test_get_char());
 
 }
 

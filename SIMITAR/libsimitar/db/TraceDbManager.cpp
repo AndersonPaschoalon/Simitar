@@ -25,7 +25,7 @@ TraceDbManager::~TraceDbManager()
 std::string TraceDbManager::getTraceData(std::string traceName,
 		std::string field, std::string& data)
 {
-	m_db.max(field, "Traces", "", "", "", "", "traceName=\"" + traceName + "\"",
+	this->m_db.max(field, "Traces", "", "", "", "", "traceName=\"" + traceName + "\"",
 			data);
 	//std::cout << ">>>> "<<  data << std::endl;
 
@@ -35,14 +35,14 @@ std::string TraceDbManager::getTraceData(std::string traceName,
 int TraceDbManager::getTraceData(std::string traceName, std::string field,
 		int& data)
 {
-	return (m_db.max(field, "Traces", "", "", "", "",
+	return (this->m_db.max(field, "Traces", "", "", "", "",
 			"traceName=\"" + traceName + "\"", data));
 }
 
 uint TraceDbManager::getTraceData(std::string traceName, std::string field,
 		uint& data)
 {
-	return (m_db.max(field, "Traces", "", "", "", "",
+	return (this->m_db.max(field, "Traces", "", "", "", "",
 			"traceName=\"" + traceName + "\"", data));
 }
 
@@ -50,7 +50,7 @@ uint TraceDbManager::getNumberOfFlows(std::string traceName)
 {
 	int nflows;
 	return (uint(
-			m_db.max("flowID", "Flows", "Traces",
+			this->m_db.max("flowID", "Flows", "Traces",
 					"Traces.traceID=Flows.traceID", "", "",
 					"traceName=\"" + traceName + "\"", nflows) + 1));
 }
@@ -58,7 +58,7 @@ uint TraceDbManager::getNumberOfFlows(std::string traceName)
 std::string TraceDbManager::getFlowData(std::string traceName, int flowID,
 		std::string field, std::string& data)
 {
-	return (m_db.max(field, "Flows", "Traces", "Traces.traceID=Flows.traceID",
+	return (this->m_db.max(field, "Flows", "Traces", "Traces.traceID=Flows.traceID",
 			"", "",
 			" (Traces.traceName=\"" + traceName + "\" AND Flows.flowID="
 					+ std::to_string(flowID) + " )", data));
@@ -68,7 +68,7 @@ int TraceDbManager::getFlowData(std::string traceName, int flowID,
 		std::string field, int& data)
 {
 	int flowdata = 0;
-	flowdata = m_db.max(field, "Flows", "Traces",
+	flowdata = this->m_db.max(field, "Flows", "Traces",
 			"Traces.traceID=Flows.traceID", "", "",
 			" (Traces.traceName=\"" + traceName + "\" AND Flows.flowID="
 					+ std::to_string(flowID) + " )", flowdata);
@@ -80,7 +80,7 @@ uint TraceDbManager::getFlowData(std::string traceName, int flowID,
 		std::string field, uint& data)
 {
 	uint flowdata = 0;
-	flowdata = m_db.max(field, "Flows", "Traces",
+	flowdata = this->m_db.max(field, "Flows", "Traces",
 			"Traces.traceID=Flows.traceID", "", "",
 			" (Traces.traceName=\"" + traceName + "\" AND Flows.flowID="
 					+ std::to_string(flowID) + " )", flowdata);
@@ -91,7 +91,7 @@ uint TraceDbManager::getFlowData(std::string traceName, int flowID,
 int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 		std::string field, std::list<int>& dataList)
 {
-	return (m_db.join(field, "Packets", "Flows",
+	return (this->m_db.join(field, "Packets", "Flows",
 			"(Flows.flowID=Packets.flowID) AND (Flows.traceID=Packets.traceID)",
 			"Traces", "Traces.traceID=Flows.traceID",
 			"(Flows.flowID=" + std::to_string(flowID)
@@ -101,7 +101,7 @@ int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 		std::string field, std::list<uint>& dataList)
 {
-	return (m_db.join(field, "Packets", "Flows",
+	return (this->m_db.join(field, "Packets", "Flows",
 			"(Flows.flowID=Packets.flowID) AND (Flows.traceID=Packets.traceID)",
 			"Traces", "Traces.traceID=Flows.traceID",
 			"(Flows.flowID=" + std::to_string(flowID)
@@ -111,7 +111,7 @@ int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 		std::string field, std::list<double>& dataList)
 {
-	return (m_db.join(field, "Packets", "Flows",
+	return (this->m_db.join(field, "Packets", "Flows",
 			"(Flows.flowID=Packets.flowID) AND (Flows.traceID=Packets.traceID)",
 			"Traces", "Traces.traceID=Flows.traceID",
 			"(Flows.flowID=" + std::to_string(flowID)
@@ -121,7 +121,7 @@ int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 		std::string field, std::list<std::string>& dataList)
 {
-	return (m_db.join(field, "Packets", "Flows",
+	return (this->m_db.join(field, "Packets", "Flows",
 			"(Flows.flowID=Packets.flowID) AND (Flows.traceID=Packets.traceID)",
 			"Traces", "Traces.traceID=Flows.traceID",
 			"(Flows.flowID=" + std::to_string(flowID)
@@ -131,7 +131,7 @@ int TraceDbManager::getFlowPktData(std::string traceName, int flowID,
 int TraceDbManager::check_if_trace_exists_or_not_empty(std::string traceName)
 {
 	std::string str_ret;
-	m_db.max("traceID", "Traces", "", "", "", "",
+	this->m_db.max("traceID", "Traces", "", "", "", "",
 			"traceName=\"" + traceName + "\"", str_ret);
 	if (str_ret == "")
 	{

@@ -180,9 +180,9 @@ NetworkTrace::NetworkTrace(const string& fileName,
 		exit(ERROR_BAD_VALUE);
 	}
 
-	info_tracename = root_node->first_attribute(LABEL_TRACE_NAME)->value();
-	info_commentaries = root_node->first_attribute(LABEL_COMMENTARIES)->value();
-	info_captureDate = root_node->first_attribute(LABEL_CAPTURE_DATE)->value();
+	this->info_tracename = root_node->first_attribute(LABEL_TRACE_NAME)->value();
+	this->info_commentaries = root_node->first_attribute(LABEL_COMMENTARIES)->value();
+	this->info_captureDate = root_node->first_attribute(LABEL_CAPTURE_DATE)->value();
 
 	charvet2type(root_node->first_attribute(LABEL_NUMBER_OF_FLOWS)->value(), nflows);
 
@@ -374,63 +374,63 @@ NetworkTrace::NetworkTrace(const string& fileName,
 				npacketsm1, npacketsm2);
 
 		/// Store flow on trace
-		pushback_Netflow(netFlow);
+		this->pushback_Netflow(netFlow);
 		//netFlow->print();
 	}
 
-	PLOG_DEBUG << "NetworkTrace.getNumberOfFlows() = " << getNumberOfFlows();
+	PLOG_DEBUG << "NetworkTrace.getNumberOfFlows() = " << this->getNumberOfFlows();
 
 }
 
 NetworkTrace::~NetworkTrace()
 {
 	PLOG_DEBUG << "Destructor ~NetworkTrace().networkFlow.size() = "
-						<< networkFlow.size();
+						<< this->networkFlow.size();
 
-	for (unsigned int i = 0; i < networkFlow.size(); i++)
+	for (unsigned int i = 0; i < this->networkFlow.size(); i++)
 	{
 		PLOG_VERBOSE << "delete networkFlow[" << i << "]";
-		delete networkFlow[i];
+		delete this->networkFlow[i];
 	}
-	networkFlow.clear();
+	this->networkFlow.clear();
 
 }
 
 const std::string& NetworkTrace::getInfoCaptureDate() const
 {
-	return info_captureDate;
+	return this->info_captureDate;
 }
 
 void NetworkTrace::setInfoCaptureDate(const std::string& infoCaptureDate)
 {
-	info_captureDate = infoCaptureDate;
+	this->info_captureDate = infoCaptureDate;
 }
 
 const std::string& NetworkTrace::getInfoCommentaries() const
 {
-	return info_commentaries;
+	return this->info_commentaries;
 }
 
 void NetworkTrace::setInfoCommentaries(const std::string& infoCommentaries)
 {
-	info_commentaries = infoCommentaries;
+	this->info_commentaries = infoCommentaries;
 }
 
 const std::string& NetworkTrace::getInfoTracename() const
 {
-	return info_tracename;
+	return this->info_tracename;
 }
 
 void NetworkTrace::setInfoTracename(const std::string& infoTracename)
 {
-	info_tracename = infoTracename;
+	this->info_tracename = infoTracename;
 }
 
 int NetworkTrace::writeToFile(void) const
 {
 	int returnFlag = 0;
 
-	writeToFile(info_tracename);
+	this->writeToFile(this->info_tracename);
 
 	return returnFlag;
 }
@@ -479,7 +479,7 @@ std::string joinValues(const std::vector<T>& values, const char* fmt)
 int NetworkTrace::writeToFile(const std::string& fileName) const
 {
 	PLOG_DEBUG << "writeToFile:" << fileName;
-	unsigned int nFlows = getNumberOfFlows();
+	unsigned int nFlows = this->getNumberOfFlows();
 
 	// rapidxml stores pointers to the strings it receives, so every value is
 	// copied into the document's own memory pool, which lives as long as the
@@ -513,15 +513,15 @@ int NetworkTrace::writeToFile(const std::string& fileName) const
 	doc.append_node(decl);
 
 	xml_node<>* trace = doc.allocate_node(node_element, LABEL_TRACE);
-	addAttr(trace, LABEL_TRACE_NAME, info_tracename);
-	addAttr(trace, LABEL_CAPTURE_DATE, info_captureDate);
-	addAttr(trace, LABEL_COMMENTARIES, info_commentaries);
+	addAttr(trace, LABEL_TRACE_NAME, this->info_tracename);
+	addAttr(trace, LABEL_CAPTURE_DATE, this->info_captureDate);
+	addAttr(trace, LABEL_COMMENTARIES, this->info_commentaries);
 	addAttr(trace, LABEL_NUMBER_OF_FLOWS, formatValue("%u", nFlows));
 	doc.append_node(trace);
 
 	for (unsigned int i = 0; i < nFlows; i++)
 	{
-		NetworkFlow* nf = networkFlow[i];
+		NetworkFlow* nf = this->networkFlow[i];
 		xml_node<>* flow = doc.allocate_node(node_element, LABEL_FLOW);
 
 		// flow
@@ -655,40 +655,40 @@ int NetworkTrace::writeToFile(const std::string& fileName) const
 
 long int NetworkTrace::getNumberOfFlows() const
 {
-	return (networkFlow.size());
+	return (this->networkFlow.size());
 }
 
 const std::string NetworkTrace::toString() const
 {
-	std::string tostring = info_tracename + info_captureDate
-			+ info_commentaries;
+	std::string tostring = this->info_tracename + this->info_captureDate
+			+ this->info_commentaries;
 	return (tostring);
 }
 
 int NetworkTrace::pushback_Netflow(NetworkFlow* vetNetFlow)
 {
-	networkFlow.push_back(vetNetFlow);
+	this->networkFlow.push_back(vetNetFlow);
 	return (0);
 }
 
 void NetworkTrace::setRandomSeed(std::uint64_t seed)
 {
 	// splitmix64: decorrelated per-flow seeds from one base seed
-	for (size_t i = 0; i < networkFlow.size(); i++)
+	for (size_t i = 0; i < this->networkFlow.size(); i++)
 	{
 		std::uint64_t z = seed + (i + 1) * 0x9E3779B97F4A7C15ULL;
 		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
 		z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-		networkFlow[i]->setRandomSeed(z ^ (z >> 31));
+		this->networkFlow[i]->setRandomSeed(z ^ (z >> 31));
 	}
 }
 
 void NetworkTrace::setTerminationCriterion(flow_termination criterion,
 		double maxExtension)
 {
-	for (size_t i = 0; i < networkFlow.size(); i++)
+	for (size_t i = 0; i < this->networkFlow.size(); i++)
 	{
-		networkFlow[i]->setTerminationCriterion(criterion, maxExtension);
+		this->networkFlow[i]->setTerminationCriterion(criterion, maxExtension);
 	}
 }
 
@@ -705,7 +705,7 @@ int NetworkTrace::exec(const std::string& networkInterface)
 	{
 		PLOG_VERBOSE << "Creating flow thread networkFlow[" << i
 							<< "]->flowThread()";
-		th_flw[i] = networkFlow[i]->flowThread(networkInterface);
+		th_flw[i] = this->networkFlow[i]->flowThread(networkInterface);
 
 	}
 	for (i = 0; i < size; i++)
@@ -727,7 +727,7 @@ void NetworkTrace::server(const std::string& networkInterface)
 	if (this->getNumberOfFlows() >= 0)
 	{
 		PLOG_VERBOSE << "Executing networkFlow[0]->server()";
-		networkFlow[0]->server(networkInterface);
+		this->networkFlow[0]->server(networkInterface);
 	}
 	else
 	{
@@ -749,20 +749,20 @@ void NetworkTrace::clientServerIps(const char* filename,
 				<< ", etherInterface:" << etherInterface;
 	if (is_if_empty == 0)
 	{
-		getLocalIfIp(ether, localhost);
+		this->getLocalIfIp(ether, localhost);
 	}
 	else
 	{
-		getLocalIp(etherInterface, localhost);
+		this->getLocalIp(etherInterface, localhost);
 	}
 
-	setFileIpMac(filename, localhost, set_mac);
+	this->setFileIpMac(filename, localhost, set_mac);
 }
 
 void NetworkTrace::clientServerIps(const char* serverIpAddr,
 		const char* serverMacAddr, const char* etherInterface)
 {
-	uint nflows = uint(getNumberOfFlows());
+	uint nflows = uint(this->getNumberOfFlows());
 	char localhost[CHAR_BUFFER];
 	char ether[CHAR_BUFFER];
 	int is_if_empty_ether = strcmp(etherInterface, "");
@@ -770,11 +770,11 @@ void NetworkTrace::clientServerIps(const char* serverIpAddr,
 
 	if (is_if_empty_ether == 0)
 	{
-		getLocalIfIp(ether, localhost);
+		this->getLocalIfIp(ether, localhost);
 	}
 	else
 	{
-		getLocalIp(etherInterface, localhost);
+		this->getLocalIp(etherInterface, localhost);
 	}
 
 	PLOG_DEBUG << "Is interface empty? " << is_if_empty_ether;
@@ -784,14 +784,14 @@ void NetworkTrace::clientServerIps(const char* serverIpAddr,
 	{
 		PLOG_DEBUG << "Changing flow " << i;
 
-		networkFlow[i]->setNetworkSrcAddr(localhost);
-		networkFlow[i]->setNetworkDstAddr(serverIpAddr);
+		this->networkFlow[i]->setNetworkSrcAddr(localhost);
+		this->networkFlow[i]->setNetworkDstAddr(serverIpAddr);
 		if (is_if_empty_mac != 0)
-			networkFlow[i]->setMacDstAddr(serverMacAddr);
+			this->networkFlow[i]->setMacDstAddr(serverMacAddr);
 
 		PLOG_DEBUG << "Flow[" << i << "] IPsrc:"
-							<< networkFlow[i]->getNetworkSrcAddr() << "IPdst:"
-							<< networkFlow[i]->getNetworkDstAddr();
+							<< this->networkFlow[i]->getNetworkSrcAddr() << "IPdst:"
+							<< this->networkFlow[i]->getNetworkDstAddr();
 	}
 
 }
@@ -878,7 +878,7 @@ inline int NetworkTrace::getLocalIp(const char* interface, char* ipaddr)
 void NetworkTrace::setFileIpMac(const char* filename, const char* localhost,
 		bool set_mac)
 {
-	uint nflows = uint(getNumberOfFlows());
+	uint nflows = uint(this->getNumberOfFlows());
 	CsvFile file_csv(filename);
 	std::string ip_addr;
 	std::string mac_addr;
@@ -889,10 +889,10 @@ void NetworkTrace::setFileIpMac(const char* filename, const char* localhost,
 		{
 			ip_addr = file_csv.column(0);
 			mac_addr = file_csv.column(1);
-			networkFlow[i]->setNetworkSrcAddr(localhost);
-			networkFlow[i]->setNetworkDstAddr(ip_addr);
+			this->networkFlow[i]->setNetworkSrcAddr(localhost);
+			this->networkFlow[i]->setNetworkDstAddr(ip_addr);
 			if (set_mac == true)
-				networkFlow[i]->setMacDstAddr(mac_addr);
+				this->networkFlow[i]->setMacDstAddr(mac_addr);
 			i++;
 
 			if (i >= nflows)
@@ -907,11 +907,11 @@ void NetworkTrace::regression_tests()
 	RegressionTests rt = RegressionTests();
 
 	rt.printHeader("class NetworkTrace");
-	rt.printTestResult("Read and Write to the XML", test_readWrite2XML());
+	rt.printTestResult("Read and Write to the XML", this->test_readWrite2XML());
 	rt.printTestResult("test On/Off Vector sizes consistency",
-			test_OnOffSizes());
-	rt.printTestResult("FileIpMac", test_setFileIpMac());
-	rt.printTestResult("Local IP", test_getLocalIp());
+			this->test_OnOffSizes());
+	rt.printTestResult("FileIpMac", this->test_setFileIpMac());
+	rt.printTestResult("Local IP", this->test_getLocalIp());
 }
 
 bool NetworkTrace::test_readWrite2XML()
@@ -1021,7 +1021,7 @@ bool NetworkTrace::test_getLocalIp()
 	char local_ether[CHAR_BUFFER];
 
 	PLOG_DEBUG << "test_getLocalIp()";
-	getLocalIfIp(local_ether, local_host);
+	this->getLocalIfIp(local_ether, local_host);
 
 	//cout << "localhost: " << local_host << endl;
 	//cout << "ether: " << local_ether << endl;

@@ -133,7 +133,7 @@ private:
 	 * Default Pareto xm, in case a invalid value is estimated since xm > 0.
 	 * It was estimated found experimentally on a traffic trace of a local LAN.
 	 */
-	double default_paretoXm = min_time;
+	double default_paretoXm = this->min_time;
 
 	/**
 	 * Default Cauchy gamma, in case a invalid value is estimated since gamma > 0.

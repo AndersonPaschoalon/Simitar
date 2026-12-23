@@ -20,7 +20,7 @@ using namespace simitar::statistics;
 
 DummyFlow::DummyFlow()
 {
-	setTimeScale(seconds);
+	this->setTimeScale(seconds);
 }
 
 DummyFlow::~DummyFlow()
@@ -37,30 +37,30 @@ void DummyFlow::flowStart(const std::string& netInterface)
 {
 	/// flow-related vars
 	DummyFlow::sleep_method sleepMethod = DummyFlow::method_precise;
-	time_sec sec_startDelay = getFlowStartDelay(); // times in seconds
-	uint fid = int(getFlowId());
+	time_sec sec_startDelay = this->getFlowStartDelay(); // times in seconds
+	uint fid = int(this->getFlowId());
 	/// loop vars
 	time_sec sec_onTime = 0;
 	time_sec sec_offTime = 0;
 	uint nbytes = 0;
 	uint npackets = 0;
 
-	fsleep(sec_startDelay / timeScaleFactor(), sleepMethod);
+	this->fsleep(sec_startDelay / this->timeScaleFactor(), sleepMethod);
 	while (1)
 	{
-		sec_onTime = getSessionOnTime_next();
-		npackets = getSessionOnTime_nPackets();
-		nbytes = getSessionOnTime_nBytes();
+		sec_onTime = this->getSessionOnTime_next();
+		npackets = this->getSessionOnTime_nPackets();
+		nbytes = this->getSessionOnTime_nBytes();
 
-		flowGenerate(fid, sec_onTime, npackets, nbytes, netInterface);
+		this->flowGenerate(fid, sec_onTime, npackets, nbytes, netInterface);
 
-		sec_offTime = getSessionOffTime_next();
+		sec_offTime = this->getSessionOffTime_next();
 		if (sec_offTime == 0)
 		{
 			break;
 		}
 
-		fsleep(sec_offTime / timeScaleFactor(), sleepMethod);
+		this->fsleep(sec_offTime / this->timeScaleFactor(), sleepMethod);
 	}
 
 	PLOG_DEBUG << "EndFlow[" << fid  << "]";
@@ -80,9 +80,9 @@ void DummyFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 	 * Flow-level
 	 */
 	flow_str_print += "Flow" + std::to_string(flowId) + "> Duration:"
-			+ std::to_string(getFlowDuration()) + ", Start-delay:"
-			+ std::to_string(getFlowStartDelay()) + "s" + ", FlowPackets: "
-			+ std::to_string(getNumberOfPackets()) + " onTime:"
+			+ std::to_string(this->getFlowDuration()) + ", Start-delay:"
+			+ std::to_string(this->getFlowStartDelay()) + "s" + ", FlowPackets: "
+			+ std::to_string(this->getNumberOfPackets()) + " onTime:"
 			+ std::to_string(onTime) + " filePackets:"
 			+ std::to_string(npackets) + " nbytes:" + std::to_string(nbytes)
 			+ " ether:" + netInterface;
@@ -166,7 +166,7 @@ void DummyFlow::fsleep(time_sec sleep_time, sleep_method sleepMethod)
 std::thread DummyFlow::flowThread(const std::string& netInterface)
 {
 	return std::thread([=]
-	{	flowStart(netInterface);});
+	{	this->flowStart(netInterface);});
 }
 
 } // namespace flows

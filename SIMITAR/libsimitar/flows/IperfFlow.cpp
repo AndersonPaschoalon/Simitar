@@ -17,7 +17,7 @@ using namespace simitar::utils;
 
 IperfFlow::IperfFlow()
 {
-	setTimeScale(seconds);
+	this->setTimeScale(seconds);
 }
 
 IperfFlow::~IperfFlow()
@@ -106,7 +106,7 @@ void IperfFlow::flowGenerate(const counter &flowId, const time_sec &onTime,
 	//iperf args
 	char command[2048];
 	strcpy(command,
-			iperf_command(onTime, npackets, nbytes, netInterface).c_str());
+			this->iperf_command(onTime, npackets, nbytes, netInterface).c_str());
 
 	PLOG_INFO << "iperf flow[" << flowId << "]: " << command;
 

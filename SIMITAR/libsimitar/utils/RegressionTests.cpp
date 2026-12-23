@@ -99,7 +99,7 @@ void RegressionTests::wait_int(string msg)
 
 void RegressionTests::wait_int()
 {
-	wait_int("Press any key");
+	this->wait_int("Press any key");
 }
 
 void RegressionTests::print(list<double>& theList)

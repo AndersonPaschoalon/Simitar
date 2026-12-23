@@ -51,7 +51,7 @@ std::string DitgFlow::ditgInterDepartureOption(const StochasticModelFit& model)
  */
 DitgFlow::DitgFlow()
 {
-	setTimeScale(milliseconds);
+	this->setTimeScale(milliseconds);
 }
 
 DitgFlow::~DitgFlow()
@@ -93,7 +93,7 @@ void DitgFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 {
 	simitar_iostream_mutex.lock();
 	printf("command:%s\n",
-			ditg_command(onTime, npackets, nbytes, netInterface).c_str());
+			this->ditg_command(onTime, npackets, nbytes, netInterface).c_str());
 	simitar_iostream_mutex.unlock();
 
 	// popen args
@@ -102,7 +102,7 @@ void DitgFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 	//iperf args
 	char command[2048];
 	strcpy(command,
-			ditg_command(onTime, npackets, nbytes, netInterface).c_str());
+			this->ditg_command(onTime, npackets, nbytes, netInterface).c_str());
 
 	if (!(in = popen(command, "r")))
 	{
@@ -217,7 +217,7 @@ std::string DitgFlow::ditg_command(const time_sec& onTime, const uint& npackets,
 		for (int i = 0;; i++)
 		{
 			StochasticModelFit idtModel = this->getInterDepertureTimeModel(i);
-			std::string option = ditgInterDepartureOption(idtModel);
+			std::string option = this->ditgInterDepartureOption(idtModel);
 			if (!option.empty())
 			{
 				strCommand += option;

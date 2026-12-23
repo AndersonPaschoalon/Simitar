@@ -30,7 +30,7 @@ StochasticSampler::StochasticSampler(std::uint64_t seed) :
 
 void StochasticSampler::seed(std::uint64_t seed)
 {
-	m_engine.seed(seed);
+	this->m_engine.seed(seed);
 }
 
 double StochasticSampler::sample(const StochasticModelFit& model)
@@ -40,7 +40,7 @@ double StochasticSampler::sample(const StochasticModelFit& model)
 	{
 		return 0.0;
 	}
-	return sanitize(family->sample(m_engine, model.param1(), model.param2()));
+	return sanitize(family->sample(this->m_engine, model.param1(), model.param2()));
 }
 
 bool StochasticSampler::bernoulli(double p)
@@ -54,7 +54,7 @@ bool StochasticSampler::bernoulli(double p)
 		return true;
 	}
 	std::bernoulli_distribution dist(p);
-	return dist(m_engine);
+	return dist(this->m_engine);
 }
 
 } // namespace statistics

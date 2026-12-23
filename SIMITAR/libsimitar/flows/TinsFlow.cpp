@@ -46,18 +46,18 @@ int TinsFlow::server(const std::string& netInterface)
 
 PDU* TinsFlow::buildPdu()
 {
-	if (getLinkProtocol() != PROTOCOL__ETHERNET)
+	if (this->getLinkProtocol() != PROTOCOL__ETHERNET)
 	{
 		return NULL;
 	}
 
-	const protocol net = getNetworkProtocol();
-	const protocol trans = getTransportProtocol();
-	const protocol app = getApplicationProtocol();
-	const std::string src = getNetworkSrcAddr();
-	const std::string dst = getNetworkDstAddr();
-	const uint16_t sport = static_cast<uint16_t>(getTransportSrcPort());
-	const uint16_t dport = static_cast<uint16_t>(getTransportDstPort());
+	const protocol net = this->getNetworkProtocol();
+	const protocol trans = this->getTransportProtocol();
+	const protocol app = this->getApplicationProtocol();
+	const std::string src = this->getNetworkSrcAddr();
+	const std::string dst = this->getNetworkDstAddr();
+	const uint16_t sport = static_cast<uint16_t>(this->getTransportSrcPort());
+	const uint16_t dport = static_cast<uint16_t>(this->getTransportDstPort());
 
 	EthernetII* pkt = new EthernetII();
 	PDU* last = pkt;
@@ -117,8 +117,8 @@ PDU* TinsFlow::buildPdu()
 unsigned int TinsFlow::drawFrameSize(bool mode1)
 {
 	StochasticModelFit model =
-			mode1 ? getPacketSizeModelMode1(0) : getPacketSizeModelMode2(0);
-	double size = std::round(m_sampler.sample(model));
+			mode1 ? this->getPacketSizeModelMode1(0) : this->getPacketSizeModelMode2(0);
+	double size = std::round(this->m_sampler.sample(model));
 	double low = mode1 ? 1.0 : double(PACKET_SIZE_MODE_CUT_VALUE + 1);
 	double high = mode1 ? double(PACKET_SIZE_MODE_CUT_VALUE) :
 							double(MAX_FRAME_SIZE);
@@ -129,32 +129,32 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 		const uint& npackets, const uint& nbytes,
 		const std::string& netInterface)
 {
-	if (!m_samplerSeeded)
+	if (!this->m_samplerSeeded)
 	{
-		m_sampler.seed(getRandomSeed());
-		m_samplerSeeded = true;
+		this->m_sampler.seed(this->getRandomSeed());
+		this->m_samplerSeeded = true;
 	}
 	if (npackets == 0)
 	{
 		return;
 	}
 
-	const double scale = timeScaleFactor();
+	const double scale = this->timeScaleFactor();
 	// limit k on the extension of the window (see flow_termination)
-	const double maxExtension = getMaxWindowExtension();
+	const double maxExtension = this->getMaxWindowExtension();
 	const bool unbounded = std::isinf(maxExtension);
-	const StochasticModelFit idtModel = getInterDepertureTimeModel(0);
-	const long nMode1 = getNpacketsMode1();
-	const long nMode2 = getNpacketsMode2();
+	const StochasticModelFit idtModel = this->getInterDepertureTimeModel(0);
+	const long nMode1 = this->getNpacketsMode1();
+	const long nMode2 = this->getNpacketsMode2();
 	const double pMode1 =
 			(nMode1 + nMode2 > 0) ? double(nMode1) / double(nMode1 + nMode2) :
 									1.0;
 
-	PDU* pkt = buildPdu();
+	PDU* pkt = this->buildPdu();
 	if (pkt == NULL)
 	{
 		PLOG_WARN << "[FlowId:" << flowId << "] link protocol "
-							<< Protocol(getLinkProtocol()).str()
+							<< Protocol(this->getLinkProtocol()).str()
 							<< " is not supported by libtins; flow skipped";
 		return;
 	}
@@ -167,7 +167,7 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 		headerSize += layer->header_size() + layer->trailer_size();
 	}
 	const unsigned int maxPayload =
-			(getTransportProtocol() == PROTOCOL__TCP) ?
+			(this->getTransportProtocol() == PROTOCOL__TCP) ?
 					MAX_TCP_PACKET_SIZE : MAX_FRAME_SIZE;
 
 	uint sent = 0;
@@ -200,7 +200,7 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 			// draw the size before waiting: the drawing time overlaps the wait
 			if (raw != NULL)
 			{
-				unsigned int frame = drawFrameSize(m_sampler.bernoulli(pMode1));
+				unsigned int frame = this->drawFrameSize(this->m_sampler.bernoulli(pMode1));
 				unsigned int payload =
 						(frame > headerSize) ? frame - headerSize : 0;
 				payload = std::min(payload, maxPayload);
@@ -225,7 +225,7 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 
 			// compare in seconds before converting: heavy-tailed draws (e.g.
 			// Pareto with alpha < 1) can exceed the range of the clock
-			double idt = m_sampler.sample(idtModel) / scale;
+			double idt = this->m_sampler.sample(idtModel) / scale;
 			if (idt > PreciseTimer::toSeconds(windowEnd - next))
 			{
 				if (!unbounded
@@ -244,12 +244,12 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 							<< e.what() << " <Info> networkInterface:"
 							<< netInterface << " FlowID:" << flowId
 							<< " netProtocol:"
-							<< Protocol(getNetworkProtocol()).str()
-							<< " netDst:" << getNetworkDstAddr() << " netSrc:"
-							<< getNetworkSrcAddr() << " transportProtocol:"
-							<< Protocol(getTransportProtocol()).str()
-							<< " portDst:" << getTransportDstPort()
-							<< " portSrc:" << getTransportSrcPort();
+							<< Protocol(this->getNetworkProtocol()).str()
+							<< " netDst:" << this->getNetworkDstAddr() << " netSrc:"
+							<< this->getNetworkSrcAddr() << " transportProtocol:"
+							<< Protocol(this->getTransportProtocol()).str()
+							<< " portDst:" << this->getTransportDstPort()
+							<< " portSrc:" << this->getTransportSrcPort();
 	}
 	delete pkt;
 

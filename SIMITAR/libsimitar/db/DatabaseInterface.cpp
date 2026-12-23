@@ -27,19 +27,19 @@ DatabaseInterface::DatabaseInterface()
 	std::cout << "databaseName:" << databaseName << std::endl;
 
 	//init members
-	tracesList_table = "ExperimentList";
-	capture_table = "TraceCapture";
-	rc = sqlite3_open(databaseName, &db);
+	this->tracesList_table = "ExperimentList";
+	this->capture_table = "TraceCapture";
+	rc = sqlite3_open(databaseName, &this->db);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Cannot open database: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 1;
+		fprintf(stderr, "Cannot open database: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 1;
 	}
 	else
 	{
-		databaseInterface_error = 0;
+		this->databaseInterface_error = 0;
 
 #ifdef DEBUG_DatabaseInterface
 		cout << "atabaseInterface_error: " << databaseInterface_error << endl;
@@ -51,14 +51,14 @@ DatabaseInterface::DatabaseInterface()
 //DONE
 DatabaseInterface::~DatabaseInterface()
 {
-	sqlite3_close(db);
+	sqlite3_close(this->db);
 }
 
 //DONE
 string DatabaseInterface::toString()
 {
 	string info = "database status: ";
-	string status = to_string(databaseInterface_error);
+	string status = to_string(this->databaseInterface_error);
 	return (info + status);
 }
 
@@ -71,19 +71,19 @@ int DatabaseInterface::getTraceData(const string experimentName,
 	sqlite3_stmt *res; //database handle
 
 	//create
-	string_sql = "select " + label + " from " + tracesList_table + " where "
+	string_sql = "select " + label + " from " + this->tracesList_table + " where "
 			+ "experimentName=\"" + experimentName + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -93,7 +93,7 @@ int DatabaseInterface::getTraceData(const string experimentName,
 	{
 		perror(
 				"Error @ `int DatabaseInterface::getTraceData()`, column not found");
-		databaseInterface_error = 3;
+		this->databaseInterface_error = 3;
 	}
 
 	*value = (const char*) sqlite3_column_text(res, 0);
@@ -132,18 +132,18 @@ int DatabaseInterface::getTraceList(list<string> &traceNames_list)
 	sqlite3_stmt *res; 			//database handle
 
 	//create SQL query
-	string_sql = "select experimentName from " + tracesList_table + ";";
+	string_sql = "select experimentName from " + this->tracesList_table + ";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -178,19 +178,19 @@ int DatabaseInterface::getNumberOfFlows(string experimentName, long int *nflows)
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create sql query
-	string_sql = "select max(FlowId) from " + capture_table + " where "
+	string_sql = "select max(FlowId) from " + this->capture_table + " where "
 			+ "experimentID=\"" + strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (-2);
 	}
 
@@ -200,7 +200,7 @@ int DatabaseInterface::getNumberOfFlows(string experimentName, long int *nflows)
 	{
 		perror(
 				"Error @ `DatabaseInterface::getNumberOfFlows()`, column not found");
-		databaseInterface_error = 3;
+		this->databaseInterface_error = 3;
 		return (-3);
 	}
 
@@ -260,20 +260,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -282,7 +282,7 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	if (rc != SQLITE_ROW)
 	{
 		perror("Error @ `DatabaseInterface::getFlowData()`, column not found");
-		databaseInterface_error = 3;
+		this->databaseInterface_error = 3;
 	}
 
 	*str = (const char*) sqlite3_column_text(res, 0);
@@ -316,20 +316,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -372,20 +372,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -428,20 +428,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -483,20 +483,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 
@@ -536,20 +536,20 @@ int DatabaseInterface::getFlowData(string experimentName, int flowID,
 	snprintf(strExperimentId, sizeof(strExperimentId), "%d", experimentID);
 
 	//create SQL query
-	string_sql = "select " + label + " from " + capture_table
+	string_sql = "select " + label + " from " + this->capture_table
 			+ " where  FlowID=\"" + strFlowId + "\" and experimentID=\""
 			+ strExperimentId + "\";";
 	sql = new char[string_sql.length() + 1];
 	strcpy(sql, string_sql.c_str());
 
 	//create SQL statement definition
-	rc = sqlite3_prepare_v2(db, sql, -1, &res, 0);
+	rc = sqlite3_prepare_v2(this->db, sql, -1, &res, 0);
 	if (rc != SQLITE_OK)
 	{
 		errno = ENOENT;
-		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(db));
-		sqlite3_close(db);
-		databaseInterface_error = 2;
+		fprintf(stderr, "Failed to fetch data: %s\n", sqlite3_errmsg(this->db));
+		sqlite3_close(this->db);
+		this->databaseInterface_error = 2;
 		return (1);
 	}
 

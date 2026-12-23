@@ -22,54 +22,54 @@ using namespace simitar::statistics;
 NetworkFlow::NetworkFlow()
 {
 	/// flow settings
-	flow_time_scale = seconds;
+	this->flow_time_scale = seconds;
 //	flow_sleep_method = method_usleep;
 
 	///flow-level parameters initialization
-	flowId = 0;
-	flow_ds_byte = 0;
-	flow_duration = 0;
-	flow_start_delay = 0;
-	flow_random_seed = 0;
-	flow_termination_criterion = termination_timeout;
-	flow_max_window_extension = 1.0;
-	number_of_kbytes = 0;
-	number_of_packets = 0;
+	this->flowId = 0;
+	this->flow_ds_byte = 0;
+	this->flow_duration = 0;
+	this->flow_start_delay = 0;
+	this->flow_random_seed = 0;
+	this->flow_termination_criterion = termination_timeout;
+	this->flow_max_window_extension = 1.0;
+	this->number_of_kbytes = 0;
+	this->number_of_packets = 0;
 
 	///protocols parameters  initialization
-	link_protocol = PROTOCOL__ETHERNET; //default
-	mac_src = "";
-	mac_dst = "";
-	network_dst_addr = "";
-	network_src_addr = "";
-	network_protocol = PROTOCOL__IPV4; //default
-	network_ttl = 64; //default
-	network_hostList_conter = 0;
-	transport_protocol = PROTOCOL__UDP; //default
-	transport_dst_port = 0;
-	transport_sctp_association_id = 0;
-	transport_sctp_max_streams = 0;
-	transport_src_port = 0;
-	application_protocol = PROTOCOL__NULL;
+	this->link_protocol = PROTOCOL__ETHERNET; //default
+	this->mac_src = "";
+	this->mac_dst = "";
+	this->network_dst_addr = "";
+	this->network_src_addr = "";
+	this->network_protocol = PROTOCOL__IPV4; //default
+	this->network_ttl = 64; //default
+	this->network_hostList_conter = 0;
+	this->transport_protocol = PROTOCOL__UDP; //default
+	this->transport_dst_port = 0;
+	this->transport_sctp_association_id = 0;
+	this->transport_sctp_max_streams = 0;
+	this->transport_src_port = 0;
+	this->application_protocol = PROTOCOL__NULL;
 
 	/// Interarrival
-	ptr_interArrivalModelList = NULL;
+	this->ptr_interArrivalModelList = NULL;
 	//interDepertureTimeModel_counter = 0;
-	ptr_session_onTimes = NULL;
-	ptr_session_offTimes = NULL;
-	ptr_session_nBytes = NULL;
-	ptr_session_nPackets = NULL;
+	this->ptr_session_onTimes = NULL;
+	this->ptr_session_offTimes = NULL;
+	this->ptr_session_nBytes = NULL;
+	this->ptr_session_nPackets = NULL;
 	//sessionOnTimes_counter = 0;
-	sessionOnTimes_counter = -1;
-	sessionOffTimes_counter = -1;
+	this->sessionOnTimes_counter = -1;
+	this->sessionOffTimes_counter = -1;
 
 	/// Packet size parameters
-	ptr_psMode1 = NULL;
-	ptr_psMode2 = NULL;
-	nkbytes_mode1 = 0;
-	nkbytes_mode2 = 0;
-	npacket_mode1 = 0;
-	npackets_mode2 = 0;
+	this->ptr_psMode1 = NULL;
+	this->ptr_psMode2 = NULL;
+	this->nkbytes_mode1 = 0;
+	this->nkbytes_mode2 = 0;
+	this->npacket_mode1 = 0;
+	this->npackets_mode2 = 0;
 
 }
 
@@ -82,20 +82,20 @@ NetworkFlow::NetworkFlow()
  */
 double NetworkFlow::timeScaleFactor()
 {
-	if (flow_time_scale == seconds)
+	if (this->flow_time_scale == seconds)
 		return (1.0);
-	else if (flow_time_scale == milliseconds)
+	else if (this->flow_time_scale == milliseconds)
 		return (1000.0);
 
 	PLOG_ERROR << ERRORMSG_BAD_VALUE
 						<< " value `flow_time_scale` invalid definition:"
-						<< flow_time_scale;
+						<< this->flow_time_scale;
 	exit(ERROR_BAD_VALUE);
 }
 
 void NetworkFlow::setTimeScale(time_scale theTimeScale)
 {
-	flow_time_scale = theTimeScale;
+	this->flow_time_scale = theTimeScale;
 }
 
 NetworkFlow::~NetworkFlow()
@@ -104,16 +104,16 @@ NetworkFlow::~NetworkFlow()
 	// no-op, so no clear() is needed (calling it on NULL was undefined).
 
 	/// interarrival data structs
-	delete ptr_interArrivalModelList;
+	delete this->ptr_interArrivalModelList;
 
-	delete ptr_session_onTimes;
-	delete ptr_session_offTimes;
-	delete ptr_session_nBytes;
-	delete ptr_session_nPackets;
+	delete this->ptr_session_onTimes;
+	delete this->ptr_session_offTimes;
+	delete this->ptr_session_nBytes;
+	delete this->ptr_session_nPackets;
 
 	/// packet-size data structures
-	delete ptr_psMode1;
-	delete ptr_psMode2;
+	delete this->ptr_psMode1;
+	delete this->ptr_psMode2;
 }
 
 std::string NetworkFlow::print()
@@ -128,10 +128,10 @@ std::string NetworkFlow::print()
 	/**
 	 * Flow-level
 	 */
-	flow_str_print += "Flow" + std::to_string(flowId) + "> Duration:"
-			+ std::to_string(getFlowDuration()) + ", Start-delay:"
-			+ std::to_string(getFlowStartDelay()) + "s" + ", N.packets: "
-			+ std::to_string(getNumberOfPackets());
+	flow_str_print += "Flow" + std::to_string(this->flowId) + "> Duration:"
+			+ std::to_string(this->getFlowDuration()) + ", Start-delay:"
+			+ std::to_string(this->getFlowStartDelay()) + "s" + ", N.packets: "
+			+ std::to_string(this->getNumberOfPackets());
 
 	////////////////////////////////////////////////////////////////////////////
 	/// Link-layer protocol
@@ -182,7 +182,7 @@ int NetworkFlow::randTranportPort()
 
 unsigned int NetworkFlow::getFlowDsByte() const
 {
-	return flow_ds_byte;
+	return this->flow_ds_byte;
 }
 
 void NetworkFlow::setFlowDsByte(unsigned int flowDsByte)
@@ -191,218 +191,218 @@ void NetworkFlow::setFlowDsByte(unsigned int flowDsByte)
 	//Under Linux you need root privileges to set the DS byte to a value
 	//larger than 160
 	if (flowDsByte < 255)
-		flow_ds_byte = flowDsByte;
+		this->flow_ds_byte = flowDsByte;
 	else
-		flow_ds_byte = 255;
+		this->flow_ds_byte = 255;
 }
 
 protocol NetworkFlow::getApplicationProtocol() const
 {
-	return application_protocol;
+	return this->application_protocol;
 }
 
 void NetworkFlow::setApplicationProtocol(protocol applicationProtocol)
 {
-	application_protocol = applicationProtocol;
+	this->application_protocol = applicationProtocol;
 }
 
 double NetworkFlow::getFlowDuration() const
 {
-	return flow_duration;
+	return this->flow_duration;
 }
 
 void NetworkFlow::setFlowDuration(double flowDuration)
 {
-	flow_duration = flowDuration;
+	this->flow_duration = flowDuration;
 }
 
 std::uint64_t NetworkFlow::getRandomSeed() const
 {
-	return (flow_random_seed);
+	return (this->flow_random_seed);
 }
 
 void NetworkFlow::setRandomSeed(std::uint64_t seed)
 {
-	flow_random_seed = seed;
+	this->flow_random_seed = seed;
 }
 
 flow_termination NetworkFlow::getTerminationCriterion() const
 {
-	return (flow_termination_criterion);
+	return (this->flow_termination_criterion);
 }
 
 void NetworkFlow::setTerminationCriterion(flow_termination criterion,
 		double maxExtension)
 {
-	flow_termination_criterion = criterion;
+	this->flow_termination_criterion = criterion;
 	switch (criterion)
 	{
 	case termination_packet_count:
-		flow_max_window_extension = std::numeric_limits<double>::infinity();
+		this->flow_max_window_extension = std::numeric_limits<double>::infinity();
 		break;
 	case termination_compromise:
-		flow_max_window_extension = std::max(1.0, maxExtension);
+		this->flow_max_window_extension = std::max(1.0, maxExtension);
 		break;
 	default:
-		flow_max_window_extension = 1.0;
+		this->flow_max_window_extension = 1.0;
 	}
 }
 
 double NetworkFlow::getMaxWindowExtension() const
 {
-	return (flow_max_window_extension);
+	return (this->flow_max_window_extension);
 }
 
 double NetworkFlow::getFlowStartDelay() const
 {
-	return flow_start_delay;
+	return this->flow_start_delay;
 }
 
 void NetworkFlow::setFlowStartDelay(double flowStartDelay)
 {
-	flow_start_delay = flowStartDelay;
+	this->flow_start_delay = flowStartDelay;
 }
 
 protocol NetworkFlow::getLinkProtocol() const
 {
-	return link_protocol;
+	return this->link_protocol;
 }
 
 void NetworkFlow::setLinkProtocol(protocol linkProtocol)
 {
-	link_protocol = linkProtocol;
+	this->link_protocol = linkProtocol;
 }
 
 void NetworkFlow::setMacSrcAddr(const string& macSrc)
 {
-	mac_src = macSrc;
+	this->mac_src = macSrc;
 }
 
 void NetworkFlow::setMacDstAddr(const string& macDst)
 {
-	mac_dst = macDst;
+	this->mac_dst = macDst;
 }
 
 const string& NetworkFlow::getNetworkDstAddr() const
 {
-	return network_dst_addr;
+	return this->network_dst_addr;
 }
 
 void NetworkFlow::setNetworkDstAddr(const string& networkDstAddr)
 {
-	network_dst_addr = networkDstAddr;
+	this->network_dst_addr = networkDstAddr;
 }
 
 int NetworkFlow::getNetworkHostListConter() const
 {
-	return network_hostList_conter;
+	return this->network_hostList_conter;
 }
 
 void NetworkFlow::setNetworkHostListConter(int networkHostListConter)
 {
-	network_hostList_conter = networkHostListConter;
+	this->network_hostList_conter = networkHostListConter;
 }
 
 protocol NetworkFlow::getNetworkProtocol() const
 {
-	return network_protocol;
+	return this->network_protocol;
 }
 
 void NetworkFlow::setNetworkProtocol(protocol networkProtocol)
 {
-	network_protocol = networkProtocol;
+	this->network_protocol = networkProtocol;
 }
 
 const string& NetworkFlow::getNetworkSrcAddr() const
 {
-	return network_src_addr;
+	return this->network_src_addr;
 }
 
 void NetworkFlow::setNetworkSrcAddr(const string& networkSrcAddr)
 {
-	network_src_addr = networkSrcAddr;
+	this->network_src_addr = networkSrcAddr;
 }
 
 unsigned int NetworkFlow::getNetworkTtl() const
 {
-	return network_ttl;
+	return this->network_ttl;
 }
 
 void NetworkFlow::setNetworkTtl(unsigned int networkTtl)
 {
-	network_ttl = networkTtl;
+	this->network_ttl = networkTtl;
 }
 
 unsigned long int NetworkFlow::getNumberOfKbytes() const
 {
-	return number_of_kbytes;
+	return this->number_of_kbytes;
 }
 
 void NetworkFlow::setNumberOfKbytes(unsigned long int numberOfKbytes)
 {
-	number_of_kbytes = numberOfKbytes;
+	this->number_of_kbytes = numberOfKbytes;
 }
 
 unsigned long int NetworkFlow::getNumberOfPackets() const
 {
-	return number_of_packets;
+	return this->number_of_packets;
 }
 
 void NetworkFlow::setNumberOfPackets(unsigned long int numberOfPackets)
 {
-	number_of_packets = numberOfPackets;
+	this->number_of_packets = numberOfPackets;
 }
 
 unsigned int NetworkFlow::getTransportDstPort() const
 {
-	return transport_dst_port;
+	return this->transport_dst_port;
 }
 
 void NetworkFlow::setTransportDstPort(unsigned int transportDstPort)
 {
-	transport_dst_port = transportDstPort;
+	this->transport_dst_port = transportDstPort;
 }
 
 unsigned int NetworkFlow::getTransportSctpAssociationId() const
 {
-	return transport_sctp_association_id;
+	return this->transport_sctp_association_id;
 }
 
 void NetworkFlow::setTransportSctpAssociationId(
 		unsigned int transportSctpAssociationId)
 {
-	transport_sctp_association_id = transportSctpAssociationId;
+	this->transport_sctp_association_id = transportSctpAssociationId;
 }
 
 unsigned int NetworkFlow::getTransportSctpMaxStreams() const
 {
-	return transport_sctp_max_streams;
+	return this->transport_sctp_max_streams;
 }
 
 void NetworkFlow::setTransportSctpMaxStreams(
 		unsigned int transportSctpMaxStreams)
 {
-	transport_sctp_max_streams = transportSctpMaxStreams;
+	this->transport_sctp_max_streams = transportSctpMaxStreams;
 }
 
 unsigned int NetworkFlow::getTransportSrcPort() const
 {
-	return transport_src_port;
+	return this->transport_src_port;
 }
 
 void NetworkFlow::setTransportSrcPort(unsigned int transportSrcPort)
 {
-	transport_src_port = transportSrcPort;
+	this->transport_src_port = transportSrcPort;
 }
 
 protocol NetworkFlow::getTransportProtocol() const
 {
-	return transport_protocol;
+	return this->transport_protocol;
 }
 
 void NetworkFlow::setTransportProtocol(protocol transportProtocol)
 {
-	transport_protocol = transportProtocol;
+	this->transport_protocol = transportProtocol;
 }
 
 StochasticModelFit NetworkFlow::getInterDepertureTimeModel(
@@ -411,7 +411,7 @@ StochasticModelFit NetworkFlow::getInterDepertureTimeModel(
 	StochasticModelFit themodel;
 	unsigned int i = 0;
 
-	if (ptr_interArrivalModelList == NULL)
+	if (this->ptr_interArrivalModelList == NULL)
 	{
 		themodel.set(NO_MODEL, 0, 0, datum::inf, datum::inf);
 		//ptr_interArrivalModelList->push_back(themodel);
@@ -425,8 +425,8 @@ StochasticModelFit NetworkFlow::getInterDepertureTimeModel(
 	{
 		list<StochasticModelFit>::iterator it;
 
-		for (it = ptr_interArrivalModelList->begin();
-				it != ptr_interArrivalModelList->end(); it++)
+		for (it = this->ptr_interArrivalModelList->begin();
+				it != this->ptr_interArrivalModelList->end(); it++)
 		{
 			if (i == position)
 			{
@@ -449,7 +449,7 @@ StochasticModelFit NetworkFlow::getInterDepertureTimeModel(
 void NetworkFlow::setInterDepertureTimeModels(
 		list<StochasticModelFit>* modelList)
 {
-	ptr_interArrivalModelList = modelList;
+	this->ptr_interArrivalModelList = modelList;
 	//interDepertureTimeModel_counter = 0;
 }
 
@@ -457,41 +457,41 @@ void NetworkFlow::setSessionTimesOnOff(vector<time_sec>* onTimesVec,
 		vector<time_sec>* offTimesVec, vector<unsigned int>* pktCounter,
 		vector<unsigned int>* fileSize)
 {
-	ptr_session_onTimes = onTimesVec;
-	ptr_session_offTimes = offTimesVec;
-	ptr_session_nPackets = pktCounter;
-	ptr_session_nBytes = fileSize;
+	this->ptr_session_onTimes = onTimesVec;
+	this->ptr_session_offTimes = offTimesVec;
+	this->ptr_session_nPackets = pktCounter;
+	this->ptr_session_nBytes = fileSize;
 }
 
 time_sec NetworkFlow::getSessionOnTime_next()
 {
-	sessionOnTimes_counter++;
-	if (sessionOnTimes_counter >= ptr_session_onTimes->size())
+	this->sessionOnTimes_counter++;
+	if (this->sessionOnTimes_counter >= this->ptr_session_onTimes->size())
 	{
-		sessionOnTimes_counter = 0;
+		this->sessionOnTimes_counter = 0;
 	}
-	return (ptr_session_onTimes->at(sessionOnTimes_counter));
+	return (this->ptr_session_onTimes->at(this->sessionOnTimes_counter));
 }
 
 time_sec NetworkFlow::getSessionOffTime_next()
 {
-	sessionOffTimes_counter++;
-	if (sessionOffTimes_counter >= ptr_session_offTimes->size())
+	this->sessionOffTimes_counter++;
+	if (this->sessionOffTimes_counter >= this->ptr_session_offTimes->size())
 	{
-		sessionOffTimes_counter = -1;
+		this->sessionOffTimes_counter = -1;
 		return (.0);
 	}
-	return (ptr_session_offTimes->at(sessionOffTimes_counter));
+	return (this->ptr_session_offTimes->at(this->sessionOffTimes_counter));
 }
 
 uint NetworkFlow::getSessionOnTime_nPackets() const
 {
-	return (ptr_session_nPackets->at(sessionOnTimes_counter));
+	return (this->ptr_session_nPackets->at(this->sessionOnTimes_counter));
 }
 
 uint NetworkFlow::getSessionOnTime_nBytes() const
 {
-	return (ptr_session_nBytes->at(sessionOnTimes_counter));
+	return (this->ptr_session_nBytes->at(this->sessionOnTimes_counter));
 }
 
 StochasticModelFit NetworkFlow::getPacketSizeModelMode1(unsigned int position)
@@ -499,7 +499,7 @@ StochasticModelFit NetworkFlow::getPacketSizeModelMode1(unsigned int position)
 	StochasticModelFit themodel;
 	unsigned int i = 0;
 
-	if (ptr_psMode1 == NULL)
+	if (this->ptr_psMode1 == NULL)
 	{
 		themodel.set(NO_MODEL, 0, 0, datum::inf, datum::inf);
 		//ptr_psMode1->push_back(themodel);
@@ -511,7 +511,7 @@ StochasticModelFit NetworkFlow::getPacketSizeModelMode1(unsigned int position)
 	{
 		std::list<StochasticModelFit>::iterator it;
 
-		for (it = ptr_psMode1->begin(); it != ptr_psMode1->end(); it++)
+		for (it = this->ptr_psMode1->begin(); it != this->ptr_psMode1->end(); it++)
 		{
 			if (i == position)
 			{
@@ -536,7 +536,7 @@ StochasticModelFit NetworkFlow::getPacketSizeModelMode2(unsigned int position)
 	StochasticModelFit themodel;
 	unsigned int i = 0;
 
-	if (ptr_psMode2 == NULL)
+	if (this->ptr_psMode2 == NULL)
 	{
 		themodel.set(NO_MODEL, 0, 0, datum::inf, datum::inf);
 		//ptr_psMode2->push_back(themodel);
@@ -548,7 +548,7 @@ StochasticModelFit NetworkFlow::getPacketSizeModelMode2(unsigned int position)
 	{
 		std::list<StochasticModelFit>::iterator it;
 
-		for (it = ptr_psMode2->begin(); it != ptr_psMode2->end(); it++)
+		for (it = this->ptr_psMode2->begin(); it != this->ptr_psMode2->end(); it++)
 		{
 			if (i == position)
 			{
@@ -573,35 +573,35 @@ void NetworkFlow::setPacketSizeModel(std::list<StochasticModelFit>* modelVet1,
 		std::list<StochasticModelFit>* modelVet2, long int nkbytesMode1,
 		long int nkbytesMode2, long int nPacketsMode1, long int nPacketsMode2)
 {
-	ptr_psMode1 = modelVet1;
-	ptr_psMode2 = modelVet2;
-	nkbytes_mode1 = nkbytesMode1;
-	nkbytes_mode2 = nkbytesMode2;
-	npacket_mode1 = nPacketsMode1;
-	npackets_mode2 = nPacketsMode2;
+	this->ptr_psMode1 = modelVet1;
+	this->ptr_psMode2 = modelVet2;
+	this->nkbytes_mode1 = nkbytesMode1;
+	this->nkbytes_mode2 = nkbytesMode2;
+	this->npacket_mode1 = nPacketsMode1;
+	this->npackets_mode2 = nPacketsMode2;
 
 }
 
 long int NetworkFlow::getNkbytesMode1() const
 {
-	return nkbytes_mode1;
+	return this->nkbytes_mode1;
 }
 
 long int NetworkFlow::getNkbytesMode2() const
 {
-	return nkbytes_mode2;
+	return this->nkbytes_mode2;
 }
 
 long int NetworkFlow::getNpacketsMode1() const
 {
-	return npacket_mode1;
+	return this->npacket_mode1;
 }
 
 unsigned int NetworkFlow::getNumberOfInterdepertureTimeModels()
 {
-	if (ptr_interArrivalModelList != NULL)
+	if (this->ptr_interArrivalModelList != NULL)
 	{
-		return (ptr_interArrivalModelList->size());
+		return (this->ptr_interArrivalModelList->size());
 	}
 	else
 	{
@@ -612,9 +612,9 @@ unsigned int NetworkFlow::getNumberOfInterdepertureTimeModels()
 //TODO test -> not tested
 unsigned int NetworkFlow::getNumberOfPsMode1Models() const
 {
-	if (ptr_psMode1 != NULL)
+	if (this->ptr_psMode1 != NULL)
 	{
-		return (ptr_psMode1->size());
+		return (this->ptr_psMode1->size());
 	}
 	else
 	{
@@ -625,9 +625,9 @@ unsigned int NetworkFlow::getNumberOfPsMode1Models() const
 //TODO test -> not tested
 unsigned int NetworkFlow::getNumberOfPsMode2Models() const
 {
-	if (ptr_psMode2 != NULL)
+	if (this->ptr_psMode2 != NULL)
 	{
-		return (ptr_psMode2->size());
+		return (this->ptr_psMode2->size());
 	}
 	else
 	{
@@ -637,29 +637,29 @@ unsigned int NetworkFlow::getNumberOfPsMode2Models() const
 
 long int NetworkFlow::getNpacketsMode2() const
 {
-	return npackets_mode2;
+	return this->npackets_mode2;
 }
 
 void NetworkFlow::setMacAddr(const string& macSrc, const string& macDst)
 {
-	mac_src = macSrc;
-	mac_dst = macDst;
+	this->mac_src = macSrc;
+	this->mac_dst = macDst;
 }
 
 const string& NetworkFlow::getMacSrcAddr()
 {
-	return (mac_src);
+	return (this->mac_src);
 }
 
 const string& NetworkFlow::getMacDstAddr()
 {
-	return (mac_dst);
+	return (this->mac_dst);
 }
 
 void NetworkFlow::resetCounters()
 {
-	sessionOnTimes_counter = 0;
-	sessionOffTimes_counter = 0;
+	this->sessionOnTimes_counter = 0;
+	this->sessionOffTimes_counter = 0;
 }
 
 inline int NetworkFlow::getLocalIfIp(char* interface, char* ipaddr)
@@ -761,8 +761,8 @@ inline int NetworkFlow::getLocalIp(const char* interface, char* ipaddr)
 void NetworkFlow::printModels()
 {
 	for (list<StochasticModelFit>::iterator it =
-			ptr_interArrivalModelList->begin();
-			it != ptr_interArrivalModelList->end(); it++)
+			this->ptr_interArrivalModelList->begin();
+			it != this->ptr_interArrivalModelList->end(); it++)
 	{
 		it->print();
 	}
@@ -770,27 +770,27 @@ void NetworkFlow::printModels()
 
 vector<time_sec> *NetworkFlow::getSessionOnVector()
 {
-	return (ptr_session_onTimes);
+	return (this->ptr_session_onTimes);
 }
 
 vector<time_sec> *NetworkFlow::getSessionOffVector()
 {
-	return (ptr_session_offTimes);
+	return (this->ptr_session_offTimes);
 }
 
 vector<uint>* NetworkFlow::getSessionOnPacketsVector()
 {
-	return (ptr_session_nPackets);
+	return (this->ptr_session_nPackets);
 }
 
 vector<uint>* NetworkFlow::getSessionOnBytesVector()
 {
-	return (ptr_session_nBytes);
+	return (this->ptr_session_nBytes);
 }
 
 uint NetworkFlow::getFlowId() const
 {
-	return flowId;
+	return this->flowId;
 }
 
 void NetworkFlow::setFlowId(uint flowId)

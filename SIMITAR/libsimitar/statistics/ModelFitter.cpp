@@ -24,31 +24,31 @@ ModelFitter::ModelFitter()
 void ModelFitter::configure(double timeScale, int minimumAmountOfPackets,
 		const std::string& criterion)
 {
-	min_time = 5e-8 * timeScale;
+	this->min_time = 5e-8 * timeScale;
 	this->minimumAmountOfPackets = minimumAmountOfPackets;
-	informationCriterionParam = criterion;
+	this->informationCriterionParam = criterion;
 }
 
 void ModelFitter::regression_tests()
 {
 	RegressionTests rt = RegressionTests();
-	min_time = 5e-7;
+	this->min_time = 5e-7;
 	rt.printHeader("class ModelFitter");
-	rt.printTestResult("Empirical CDF", test_empiricalCdf());
-	rt.printTestResult("Linear regression", test_linearRegression());
-	rt.printTestResult("Weibull PDF", test_pdf_weibull());
-	rt.printTestResult("Weibull CDF", test_cdf_weibull());
-	rt.printTestResult("Information Criterion", test_informationCriterion());
-	rt.printTestResult("Exponential PDF", test_pdf_exponential());
-	rt.printTestResult("Exponential CDF", test_cdf_exponential());
-	rt.printTestResult("PDF Pareto", test_pdf_pareto());
-	rt.printTestResult("Pareto CDF", test_cdf_pareto());
-	rt.printTestResult("PDF Cauchy", test_pdf_cauchy());
-	rt.printTestResult("CDF Cauchy", test_cdf_cauchy());
-	rt.printTestResult("All fitting", test_fitModelsInterArrival());
+	rt.printTestResult("Empirical CDF", this->test_empiricalCdf());
+	rt.printTestResult("Linear regression", this->test_linearRegression());
+	rt.printTestResult("Weibull PDF", this->test_pdf_weibull());
+	rt.printTestResult("Weibull CDF", this->test_cdf_weibull());
+	rt.printTestResult("Information Criterion", this->test_informationCriterion());
+	rt.printTestResult("Exponential PDF", this->test_pdf_exponential());
+	rt.printTestResult("Exponential CDF", this->test_cdf_exponential());
+	rt.printTestResult("PDF Pareto", this->test_pdf_pareto());
+	rt.printTestResult("Pareto CDF", this->test_cdf_pareto());
+	rt.printTestResult("PDF Cauchy", this->test_pdf_cauchy());
+	rt.printTestResult("CDF Cauchy", this->test_cdf_cauchy());
+	rt.printTestResult("All fitting", this->test_fitModelsInterArrival());
 	rt.printTestResult("Weighted, lognormal and gamma fitting",
-			test_newFittings());
-	rt.printTestResult("Model selection", test_modelSelection());
+			this->test_newFittings());
+	rt.printTestResult("Model selection", this->test_modelSelection());
 }
 
 list<StochasticModelFit>* ModelFitter::fitModelsInterArrival(
@@ -75,7 +75,7 @@ list<StochasticModelFit>* ModelFitter::fitModelsInterArrival(
 		modelList->push_back(smf);
 
 	}
-	else if (m < minimumAmountOfPackets)
+	else if (m < this->minimumAmountOfPackets)
 	{
 		//Inter-arrival vec
 		vec interArrival = zeros<vec>(m);
@@ -83,12 +83,12 @@ list<StochasticModelFit>* ModelFitter::fitModelsInterArrival(
 		for (list<double>::iterator it = empiricalData.begin();
 				it != empiricalData.end(); it++)
 		{
-			interArrival(counter) = *it + min_time;
+			interArrival(counter) = *it + this->min_time;
 			counter++;
 		}
 
 		//Constant
-		constantFitting(interArrival, paramVec, infoCriterion);
+		this->constantFitting(interArrival, paramVec, infoCriterion);
 		smf.set(CONSTANT, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 
@@ -102,7 +102,7 @@ list<StochasticModelFit>* ModelFitter::fitModelsInterArrival(
 		for (list<double>::iterator it = empiricalData.begin();
 				it != empiricalData.end(); it++)
 		{
-			interArrival(counter) = *it + min_time;
+			interArrival(counter) = *it + this->min_time;
 			counter++;
 		}
 
@@ -112,87 +112,87 @@ list<StochasticModelFit>* ModelFitter::fitModelsInterArrival(
 		interArrival = sort(interArrival);
 
 		//Empirical CDF of interArrival
-		vec* interArrivalCdf = empiricalCdf(empiricalData);
+		vec* interArrivalCdf = this->empiricalCdf(empiricalData);
 
 		//Weibull
-		weibullFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+		this->weibullFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 		smf.set(WEIBULL, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//normal
-		normalFitting(interArrival, paramVec, infoCriterion);
+		this->normalFitting(interArrival, paramVec, infoCriterion);
 		smf.set(NORMAL, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//exponential mean
-		exponentialMeFitting(interArrival, paramVec, infoCriterion);
+		this->exponentialMeFitting(interArrival, paramVec, infoCriterion);
 		smf.set(EXPONENTIAL_MEAN, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//exponential Linear Regression (LR)
-		exponentialLrFitting(interArrival, *interArrivalCdf, paramVec,
+		this->exponentialLrFitting(interArrival, *interArrivalCdf, paramVec,
 				infoCriterion);
 		smf.set(EXPONENTIAL_LINEAR_REGRESSION, paramVec(0), paramVec(1),
 				infoCriterion(0), infoCriterion(1));
 		modelList->push_back(smf);
 
 		//pareto linear regression
-		paretoLrFitting(interArrival, *interArrivalCdf, paramVec,
+		this->paretoLrFitting(interArrival, *interArrivalCdf, paramVec,
 				infoCriterion);
 		smf.set(PARETO_LINEAR_REGRESSION, paramVec(0), paramVec(1),
 				infoCriterion(0), infoCriterion(1));
 		modelList->push_back(smf);
 
 		//pareto maximum likehood
-		paretoMlhFitting(interArrival, *interArrivalCdf, paramVec,
+		this->paretoMlhFitting(interArrival, *interArrivalCdf, paramVec,
 				infoCriterion);
 		smf.set(PARETO_MAXIMUM_LIKEHOOD, paramVec(0), paramVec(1),
 				infoCriterion(0), infoCriterion(1));
 		modelList->push_back(smf);
 
 		//Cauchy
-		cauchyFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+		this->cauchyFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 		smf.set(CAUCHY, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		// Weighted least squares
-		weightedLinearizedFitting(weibullModel(), interArrival, paramVec,
+		this->weightedLinearizedFitting(this->weibullModel(), interArrival, paramVec,
 				infoCriterion);
 		smf.set(WEIBULL_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
-		weightedLinearizedFitting(exponentialModel(), interArrival, paramVec,
+		this->weightedLinearizedFitting(this->exponentialModel(), interArrival, paramVec,
 				infoCriterion);
 		smf.set(EXPONENTIAL_WEIGHTED, paramVec(0), paramVec(1),
 				infoCriterion(0), infoCriterion(1));
 		modelList->push_back(smf);
-		weightedLinearizedFitting(paretoModel(interArrival.min()),
+		this->weightedLinearizedFitting(this->paretoModel(interArrival.min()),
 				interArrival, paramVec, infoCriterion);
 		smf.set(PARETO_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
-		weightedLinearizedFitting(cauchyModel(), interArrival, paramVec,
+		this->weightedLinearizedFitting(this->cauchyModel(), interArrival, paramVec,
 				infoCriterion);
 		smf.set(CAUCHY_WEIGHTED, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		// Lognormal and gamma, maximum likelihood
-		lognormalFitting(interArrival, paramVec, infoCriterion);
+		this->lognormalFitting(interArrival, paramVec, infoCriterion);
 		smf.set(LOGNORMAL, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
-		gammaFitting(interArrival, paramVec, infoCriterion);
+		this->gammaFitting(interArrival, paramVec, infoCriterion);
 		smf.set(GAMMA, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//Constant
-		constantFitting(interArrival, paramVec, infoCriterion);
+		this->constantFitting(interArrival, paramVec, infoCriterion);
 		smf.set(CONSTANT, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
@@ -261,19 +261,19 @@ list<StochasticModelFit>* ModelFitter::fitModelsPsSize(
 		}
 
 		//Constant
-		constantFitting(psList, paramVec, infoCriterion);
+		this->constantFitting(psList, paramVec, infoCriterion);
 		smf.set(CONSTANT, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//normal
-		normalFitting(psList, paramVec, infoCriterion);
+		this->normalFitting(psList, paramVec, infoCriterion);
 		smf.set(NORMAL, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
 
 		//exponential mean
-		exponentialMeFitting(psList, paramVec, infoCriterion);
+		this->exponentialMeFitting(psList, paramVec, infoCriterion);
 		smf.set(EXPONENTIAL_MEAN, paramVec(0), paramVec(1), infoCriterion(0),
 				infoCriterion(1));
 		modelList->push_back(smf);
@@ -281,7 +281,7 @@ list<StochasticModelFit>* ModelFitter::fitModelsPsSize(
 		// sort by the same information criterion as the inter-packet times,
 		// so that position 0 is the best model (CONSTANT has an infinite
 		// criterion and goes last)
-		if (informationCriterionParam == "bic")
+		if (this->informationCriterionParam == "bic")
 		{
 			for (list<StochasticModelFit>::iterator it = modelList->begin();
 					it != modelList->end(); it++)
@@ -303,7 +303,7 @@ ModelFitter::LinearizedModel ModelFitter::weibullModel()
 	model.family = "weibull";
 	model.x = [](const vec& t) { return vec(log(t)); };
 	model.y = [this](const vec& F)
-	{	return vec(log(-log(1.0 + diferential - F)));};
+	{	return vec(log(-log(1.0 + this->diferential - F)));};
 	model.dy = [](const vec& F)
 	{	return vec(-1.0 / ((1.0 - F) % log(1.0 - F)));};
 	model.parameters = [](const vec& theta, const vec&, vec& p)
@@ -312,14 +312,14 @@ ModelFitter::LinearizedModel ModelFitter::weibullModel()
 		p(1) = exp(-theta(0) / theta(1));	// beta
 		return (p(0) > 0 && p(1) > 0);
 	};
-	model.defaults = { default_weibullAlpha, default_weibullBeta };
+	model.defaults = { this->default_weibullAlpha, this->default_weibullBeta };
 	return (model);
 }
 
 inline void ModelFitter::weibullFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-	linearizedFitting(weibullModel(), interArrival, interArrivalCdf, paramVec,
+	this->linearizedFitting(this->weibullModel(), interArrival, interArrivalCdf, paramVec,
 			infoCriterion);
 }
 
@@ -332,8 +332,8 @@ inline void ModelFitter::normalFitting(const vec& interArrival, vec& paramVec,
 	paramVec(1) = sigma;
 
 //information criterion
-	double aic = informationCriterion(interArrival, "normal", paramVec, "aic");
-	double bic = informationCriterion(interArrival, "normal", paramVec, "bic");
+	double aic = this->informationCriterion(interArrival, "normal", paramVec, "aic");
+	double bic = this->informationCriterion(interArrival, "normal", paramVec, "bic");
 	infoCriterion(0) = aic;
 	infoCriterion(1) = bic;
 }
@@ -344,7 +344,7 @@ ModelFitter::LinearizedModel ModelFitter::exponentialModel()
 	LinearizedModel model;
 	model.family = "exponential";
 	model.x = [](const vec& t) { return t; };
-	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.y = [this](const vec& F) { return vec(log(1.0 + this->diferential - F)); };
 	model.dy = [](const vec& F) { return vec(-1.0 / (1.0 - F)); };
 	model.parameters = [](const vec& theta, const vec&, vec& p)
 	{
@@ -352,14 +352,14 @@ ModelFitter::LinearizedModel ModelFitter::exponentialModel()
 		p(1) = 0;
 		return (p(0) > 0);
 	};
-	model.defaults = { default_exponentialLambda, 0 };
+	model.defaults = { this->default_exponentialLambda, 0 };
 	return (model);
 }
 
 inline void ModelFitter::exponentialLrFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-	linearizedFitting(exponentialModel(), interArrival, interArrivalCdf,
+	this->linearizedFitting(this->exponentialModel(), interArrival, interArrivalCdf,
 			paramVec, infoCriterion);
 }
 
@@ -370,9 +370,9 @@ inline void ModelFitter::exponentialMeFitting(const vec& interArrival,
 	paramVec(1) = 0;
 
 //information criterion
-	double aic = informationCriterion(interArrival, "exponential", paramVec,
+	double aic = this->informationCriterion(interArrival, "exponential", paramVec,
 			"aic");
-	double bic = informationCriterion(interArrival, "exponential", paramVec,
+	double bic = this->informationCriterion(interArrival, "exponential", paramVec,
 			"bic");
 	infoCriterion(0) = aic;
 	infoCriterion(1) = bic;
@@ -385,7 +385,7 @@ ModelFitter::LinearizedModel ModelFitter::paretoModel(double xm)
 	LinearizedModel model;
 	model.family = "pareto";
 	model.x = [](const vec& t) { return vec(log(t)); };
-	model.y = [this](const vec& F) { return vec(log(1.0 + diferential - F)); };
+	model.y = [this](const vec& F) { return vec(log(1.0 + this->diferential - F)); };
 	model.dy = [](const vec& F) { return vec(-1.0 / (1.0 - F)); };
 	model.parameters = [xm](const vec& theta, const vec&, vec& p)
 	{
@@ -393,14 +393,14 @@ ModelFitter::LinearizedModel ModelFitter::paretoModel(double xm)
 		p(1) = xm;
 		return (p(0) > 0);
 	};
-	model.defaults = { default_paretoAlpha, xm };
+	model.defaults = { this->default_paretoAlpha, xm };
 	return (model);
 }
 
 inline void ModelFitter::paretoLrFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-	linearizedFitting(paretoModel(interArrival.min()), interArrival,
+	this->linearizedFitting(this->paretoModel(interArrival.min()), interArrival,
 			interArrivalCdf, paramVec, infoCriterion);
 }
 
@@ -412,19 +412,19 @@ inline void ModelFitter::paretoMlhFitting(const vec& interArrival,
 //vec logDiff = log(interArrival) - log(ones<vec>(m) * pareto_xm);
 	vec logDiff = log(interArrival) - log(pareto_xm);
 	double pareto_alpha = double(m) / (sum(logDiff));
-	if (isRealPositive(pareto_alpha))
+	if (this->isRealPositive(pareto_alpha))
 	{
 		paramVec(0) = pareto_alpha;
 	}
 	else
 	{
-		paramVec(0) = default_paretoAlpha;
+		paramVec(0) = this->default_paretoAlpha;
 	}
 	paramVec(1) = pareto_xm;
 
 //information criterion
-	double aic = informationCriterion(interArrival, "pareto", paramVec, "aic");
-	double bic = informationCriterion(interArrival, "pareto", paramVec, "bic");
+	double aic = this->informationCriterion(interArrival, "pareto", paramVec, "aic");
+	double bic = this->informationCriterion(interArrival, "pareto", paramVec, "bic");
 	infoCriterion(0) = aic;
 	infoCriterion(1) = bic;
 }
@@ -437,7 +437,7 @@ ModelFitter::LinearizedModel ModelFitter::cauchyModel()
 	model.family = "cauchy";
 	model.x = [](const vec& t) { return t; };
 	model.y = [this](const vec& F)
-	{	return vec(tan(datum::pi * (clamp(F, almost_zero, almost_one) - 0.5)));};
+	{	return vec(tan(datum::pi * (clamp(F, this->almost_zero, this->almost_one) - 0.5)));};
 	model.dy = [](const vec& F)
 	{	return vec(datum::pi / square(cos(datum::pi * (F - 0.5))));};
 	model.parameters = [](const vec& theta, const vec&, vec& p)
@@ -446,20 +446,20 @@ ModelFitter::LinearizedModel ModelFitter::cauchyModel()
 		p(1) = -theta(0) / theta(1);	// x0
 		return (p(0) > 0);
 	};
-	model.defaults = { default_cauchyGamma, default_cauchyX0 };
+	model.defaults = { this->default_cauchyGamma, this->default_cauchyX0 };
 	return (model);
 }
 
 inline void ModelFitter::cauchyFitting(const vec& interArrival,
 		const vec& interArrivalCdf, vec& paramVec, vec& infoCriterion)
 {
-	linearizedFitting(cauchyModel(), interArrival, interArrivalCdf, paramVec,
+	this->linearizedFitting(this->cauchyModel(), interArrival, interArrivalCdf, paramVec,
 			infoCriterion);
 }
 
 bool ModelFitter::linearRegression(const vec& x, const vec& y, vec& theta)
 {
-	return (linearRegression(x, y, ones<vec>(x.n_elem), theta));
+	return (this->linearRegression(x, y, ones<vec>(x.n_elem), theta));
 }
 
 bool ModelFitter::linearRegression(const vec& x, const vec& y, const vec& w,
@@ -491,7 +491,7 @@ void ModelFitter::linearizedFitting(const LinearizedModel& model,
 		vec& infoCriterion)
 {
 	vec theta;
-	bool valid = linearRegression(model.x(interArrival),
+	bool valid = this->linearRegression(model.x(interArrival),
 			model.y(interArrivalCdf), theta)
 			&& model.parameters(theta, interArrival, paramVec)
 			&& paramVec.is_finite();
@@ -502,9 +502,9 @@ void ModelFitter::linearizedFitting(const LinearizedModel& model,
 		paramVec(0) = model.defaults(0);
 		paramVec(1) = model.defaults(1);
 	}
-	infoCriterion(0) = informationCriterion(interArrival, model.family,
+	infoCriterion(0) = this->informationCriterion(interArrival, model.family,
 			paramVec, "aic");
-	infoCriterion(1) = informationCriterion(interArrival, model.family,
+	infoCriterion(1) = this->informationCriterion(interArrival, model.family,
 			paramVec, "bic");
 }
 
@@ -517,7 +517,7 @@ void ModelFitter::weightedLinearizedFitting(const LinearizedModel& model,
 	// 1/Var(g(F)), up to the factor n
 	const vec w = 1.0 / (square(model.dy(F)) % F % (1.0 - F));
 	vec theta;
-	bool valid = linearRegression(model.x(interArrival), model.y(F), w, theta)
+	bool valid = this->linearRegression(model.x(interArrival), model.y(F), w, theta)
 			&& model.parameters(theta, interArrival, paramVec)
 			&& paramVec.is_finite();
 	if (!valid)
@@ -525,9 +525,9 @@ void ModelFitter::weightedLinearizedFitting(const LinearizedModel& model,
 		paramVec(0) = model.defaults(0);
 		paramVec(1) = model.defaults(1);
 	}
-	infoCriterion(0) = informationCriterion(interArrival, model.family,
+	infoCriterion(0) = this->informationCriterion(interArrival, model.family,
 			paramVec, "aic");
-	infoCriterion(1) = informationCriterion(interArrival, model.family,
+	infoCriterion(1) = this->informationCriterion(interArrival, model.family,
 			paramVec, "bic");
 }
 
@@ -577,12 +577,12 @@ void ModelFitter::lognormalFitting(const vec& interArrival, vec& paramVec,
 	}
 	else
 	{
-		paramVec(0) = default_lognormalMu;
-		paramVec(1) = default_lognormalSigma;
+		paramVec(0) = this->default_lognormalMu;
+		paramVec(1) = this->default_lognormalSigma;
 	}
-	infoCriterion(0) = informationCriterion(interArrival, "lognormal",
+	infoCriterion(0) = this->informationCriterion(interArrival, "lognormal",
 			paramVec, "aic");
-	infoCriterion(1) = informationCriterion(interArrival, "lognormal",
+	infoCriterion(1) = this->informationCriterion(interArrival, "lognormal",
 			paramVec, "bic");
 }
 
@@ -616,12 +616,12 @@ void ModelFitter::gammaFitting(const vec& interArrival, vec& paramVec,
 	}
 	else
 	{
-		paramVec(0) = default_gammaK;
-		paramVec(1) = default_gammaTheta;
+		paramVec(0) = this->default_gammaK;
+		paramVec(1) = this->default_gammaTheta;
 	}
-	infoCriterion(0) = informationCriterion(interArrival, "gamma", paramVec,
+	infoCriterion(0) = this->informationCriterion(interArrival, "gamma", paramVec,
 			"aic");
-	infoCriterion(1) = informationCriterion(interArrival, "gamma", paramVec,
+	infoCriterion(1) = this->informationCriterion(interArrival, "gamma", paramVec,
 			"bic");
 }
 
@@ -672,7 +672,7 @@ inline double ModelFitter::informationCriterion(const vec& data,
 {
 	double criterionVal = .0;
 	double nEstimatedParameters = double(paramVet.size());
-	double likehoodLogVal = logLikehood(data, functionName, paramVet);
+	double likehoodLogVal = this->logLikehood(data, functionName, paramVet);
 	double logDataLen = log(double(data.size()));
 
 	if (criterion == "aic")
@@ -834,7 +834,7 @@ bool ModelFitter::test_empiricalCdf()
 			0.866667, 0.900000, 0.933333, 0.966667, 1.000000 };
 //emCdf_octave = emCdf_octave.t();
 
-	vec* emCdf_cpp = empiricalCdf(interArrival_sample);
+	vec* emCdf_cpp = this->empiricalCdf(interArrival_sample);
 
 	int list_size = interArrival_sample.size();
 	for (int i = 0; i < list_size; i++)
@@ -857,7 +857,7 @@ bool ModelFitter::test_linearRegression()
 	vec x = { 0.1, 0.5, 1.0, 2.0, 7.5 };
 	vec y = 1.5 - 2.0 * x;
 	vec theta;
-	if (!linearRegression(x, y, theta) || !RegressionTests::compareDouble(theta(0), 1.5)
+	if (!this->linearRegression(x, y, theta) || !RegressionTests::compareDouble(theta(0), 1.5)
 			|| !RegressionTests::compareDouble(theta(1), -2.0))
 	{
 		return (false);
@@ -865,7 +865,7 @@ bool ModelFitter::test_linearRegression()
 	// least squares of (0,0), (1,1), (2,1): slope 1/2, intercept 1/6
 	vec x2 = { 0.0, 1.0, 2.0 };
 	vec y2 = { 0.0, 1.0, 1.0 };
-	if (!linearRegression(x2, y2, theta) || !RegressionTests::compareDouble(theta(0), 1.0 / 6.0)
+	if (!this->linearRegression(x2, y2, theta) || !RegressionTests::compareDouble(theta(0), 1.0 / 6.0)
 			|| !RegressionTests::compareDouble(theta(1), 0.5))
 	{
 		return (false);
@@ -873,7 +873,7 @@ bool ModelFitter::test_linearRegression()
 	// undefined lines: constant x, non-finite y
 	vec xc = { 3.0, 3.0, 3.0 };
 	vec yinf = { 0.0, datum::inf, 1.0 };
-	if (linearRegression(xc, y2, theta) || linearRegression(x2, yinf, theta))
+	if (this->linearRegression(xc, y2, theta) || this->linearRegression(x2, yinf, theta))
 	{
 		return (false);
 	}
@@ -885,7 +885,7 @@ bool ModelFitter::test_informationCriterion()
 //mat M;
 //M.load("CppAlgorithms/data_sample.txt");
 //vec interArrival = sort(M.col(3)) + min_time;
-	vec interArrival = sort(interArrivalSample) + min_time;
+	vec interArrival = sort(this->interArrivalSample) + this->min_time;
 
 	int m = interArrival.size();
 	list<double> list_interArrival;
@@ -894,7 +894,7 @@ bool ModelFitter::test_informationCriterion()
 	{
 		list_interArrival.push_back(interArrival(i));
 	}
-	interArrivalCdf = empiricalCdf(list_interArrival);
+	interArrivalCdf = this->empiricalCdf(list_interArrival);
 
 // Weibull parameters of the Octave prototype for this sample (intercept
 // and slope of its linearization), so that this test depends only on the
@@ -907,9 +907,9 @@ bool ModelFitter::test_informationCriterion()
 	double weibull_betha = exp(-theta(0) / theta(1));
 	vec paramVec =
 	{ weibull_alpha, weibull_betha };
-	double weibull_bic = informationCriterion(interArrival, "weibull", paramVec,
+	double weibull_bic = this->informationCriterion(interArrival, "weibull", paramVec,
 			"bic");
-	double weibull_aic = informationCriterion(interArrival, "weibull", paramVec,
+	double weibull_aic = this->informationCriterion(interArrival, "weibull", paramVec,
 			"aic");
 
 //cout << "BIC: " << weibull_bic << " x " << ex_bic << endl;
@@ -932,9 +932,9 @@ bool ModelFitter::test_pdf_weibull()
 	{ 9.0733e-01, 8.3571e-09, 7.5066e-01 };
 	vec dataprob_test = zeros(3);
 
-	dataprob_test(0) = pdf_weibull(data(0), alpha, betha);
-	dataprob_test(1) = pdf_weibull(data(1), alpha, betha);
-	dataprob_test(2) = pdf_weibull(data(2), alpha, betha);
+	dataprob_test(0) = this->pdf_weibull(data(0), alpha, betha);
+	dataprob_test(1) = this->pdf_weibull(data(1), alpha, betha);
+	dataprob_test(2) = this->pdf_weibull(data(2), alpha, betha);
 
 	if (RegressionTests::compareDouble(dataprob_test(0), dataprob_eval1(0))
 			&& RegressionTests::compareDouble(dataprob_test(1), dataprob_eval1(1))
@@ -956,9 +956,9 @@ bool ModelFitter::test_cdf_weibull()
 	{ 0.078405, 0.710117, 0.438616 };
 	vec dataprob_test = zeros(3);
 
-	dataprob_test(0) = cdf_weibull(data(0), alpha, betha);
-	dataprob_test(1) = cdf_weibull(data(1), alpha, betha);
-	dataprob_test(2) = cdf_weibull(data(2), alpha, betha);
+	dataprob_test(0) = this->cdf_weibull(data(0), alpha, betha);
+	dataprob_test(1) = this->cdf_weibull(data(1), alpha, betha);
+	dataprob_test(2) = this->cdf_weibull(data(2), alpha, betha);
 //cout << dataprob_test(0) << " : " << dataprob_test(1) << " : " << dataprob_test(2) << endl;
 
 	if (RegressionTests::compareDouble(dataprob_test(0), dataprob_eval1(0))
@@ -989,8 +989,8 @@ bool ModelFitter::test_pdf_exponential()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = pdf_exponential(data(i), lambda1);
-		res2(i) = pdf_exponential(data(i), lambda2);
+		res1(i) = this->pdf_exponential(data(i), lambda1);
+		res2(i) = this->pdf_exponential(data(i), lambda2);
 
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
 		{
@@ -1024,8 +1024,8 @@ bool ModelFitter::test_cdf_exponential()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = cdf_exponential(data(i), lambda1);
-		res2(i) = cdf_exponential(data(i), lambda2);
+		res1(i) = this->cdf_exponential(data(i), lambda1);
+		res2(i) = this->cdf_exponential(data(i), lambda2);
 
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
 		{
@@ -1060,8 +1060,8 @@ bool ModelFitter::test_pdf_pareto()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = pdf_pareto(data(i), alpha1, xm1);
-		res2(i) = pdf_pareto(data(i), alpha2, xm2);
+		res1(i) = this->pdf_pareto(data(i), alpha1, xm1);
+		res2(i) = this->pdf_pareto(data(i), alpha2, xm2);
 
 		//cout << "res1(i) " << res1(i) << ", res2(i) " << res2(i) << endl;
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
@@ -1097,8 +1097,8 @@ bool ModelFitter::test_cdf_pareto()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = cdf_pareto(data(i), alpha1, xm1);
-		res2(i) = cdf_pareto(data(i), alpha2, xm2);
+		res1(i) = this->cdf_pareto(data(i), alpha1, xm1);
+		res2(i) = this->cdf_pareto(data(i), alpha2, xm2);
 
 		//cout << "res1(i) " << res1(i) << ", res2(i) " << res2(i) << endl;
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
@@ -1134,8 +1134,8 @@ bool ModelFitter::test_pdf_cauchy()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = pdf_cauchy(data(i), gamma1, x01);
-		res2(i) = pdf_cauchy(data(i), gamma2, x02);
+		res1(i) = this->pdf_cauchy(data(i), gamma1, x01);
+		res2(i) = this->pdf_cauchy(data(i), gamma2, x02);
 
 		//cout << "res1(i) " << res1(i) << ", res2(i) " << res2(i) << endl;
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
@@ -1171,8 +1171,8 @@ bool ModelFitter::test_cdf_cauchy()
 	for (int i = 0; i < 3; i++)
 	{
 		//exponential
-		res1(i) = cdf_cauchy(data(i), gamma1, x01);
-		res2(i) = cdf_cauchy(data(i), gamma2, x02);
+		res1(i) = this->cdf_cauchy(data(i), gamma1, x01);
+		res2(i) = this->cdf_cauchy(data(i), gamma2, x02);
 
 		//cout << "res1(i) " << res1(i) << ", res2(i) " << res2(i) << endl;
 		if (!RegressionTests::compareDouble(res1(i), val1(i)))
@@ -1193,7 +1193,7 @@ bool ModelFitter::test_newFittings()
 	// numpy.polyfit with weights (weighted least squares) and
 	// scipy.stats lognorm.fit / gamma.fit with floc=0 (maximum likelihood,
 	// by numerical optimization).
-	vec interArrival = sort(interArrivalSample) + min_time;
+	vec interArrival = sort(this->interArrivalSample) + this->min_time;
 	const double acErr = 1e-6;
 	const ExpectedFit expected[] =
 	{
@@ -1211,21 +1211,21 @@ bool ModelFitter::test_newFittings()
 	{
 		const std::string name = e.name;
 		if (name == "weibull-wls")
-			weightedLinearizedFitting(weibullModel(), interArrival, paramVec,
+			this->weightedLinearizedFitting(this->weibullModel(), interArrival, paramVec,
 					infoCriterion);
 		else if (name == "exponential-wls")
-			weightedLinearizedFitting(exponentialModel(), interArrival,
+			this->weightedLinearizedFitting(this->exponentialModel(), interArrival,
 					paramVec, infoCriterion);
 		else if (name == "pareto-wls")
-			weightedLinearizedFitting(paretoModel(interArrival.min()),
+			this->weightedLinearizedFitting(this->paretoModel(interArrival.min()),
 					interArrival, paramVec, infoCriterion);
 		else if (name == "cauchy-wls")
-			weightedLinearizedFitting(cauchyModel(), interArrival, paramVec,
+			this->weightedLinearizedFitting(this->cauchyModel(), interArrival, paramVec,
 					infoCriterion);
 		else if (name == "lognormal")
-			lognormalFitting(interArrival, paramVec, infoCriterion);
+			this->lognormalFitting(interArrival, paramVec, infoCriterion);
 		else
-			gammaFitting(interArrival, paramVec, infoCriterion);
+			this->gammaFitting(interArrival, paramVec, infoCriterion);
 
 		// relative error: the parameters span several orders of magnitude
 		for (int i = 0; i < 2; i++)
@@ -1248,7 +1248,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 //mat M;
 //M.load("CppAlgorithms/data_sample.txt");
 //vec interArrival = sort(M.col(3)) + min_time;
-	vec interArrival = sort(interArrivalSample) + min_time;
+	vec interArrival = sort(this->interArrivalSample) + this->min_time;
 
 	int m = interArrival.size();
 	list<double> list_interArrival;
@@ -1257,7 +1257,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 	{
 		list_interArrival.push_back(interArrival(i));
 	}
-	interArrivalCdf = empiricalCdf(list_interArrival);
+	interArrivalCdf = this->empiricalCdf(list_interArrival);
 
 //list of expected values. The linear-regression fits (Weibull, Exponential
 //LR, Pareto LR, Cauchy) are the exact least-squares lines, checked against
@@ -1280,7 +1280,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 	vec paramVec = zeros<vec>(2);
 	vec infoCriterion = zeros<vec>(2);
 
-	weibullFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+	this->weibullFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), weibull_alpha, acErr))
 	{
 		cout << "weibullFitting alpha" << endl;
@@ -1292,7 +1292,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 		return (false);
 	}
 
-	normalFitting(interArrival, paramVec, infoCriterion);
+	this->normalFitting(interArrival, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), normal_mu, acErr))
 	{
 		cout << "normalFitting mu" << endl;
@@ -1304,14 +1304,14 @@ bool ModelFitter::test_fitModelsInterArrival()
 		return (false);
 	}
 
-	exponentialMeFitting(interArrival, paramVec, infoCriterion);
+	this->exponentialMeFitting(interArrival, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), exponentialMe_lambda, acErr))
 	{
 		cout << "exponentialLrFitting lambda" << endl;
 		return (false);
 	}
 
-	exponentialLrFitting(interArrival, *interArrivalCdf, paramVec,
+	this->exponentialLrFitting(interArrival, *interArrivalCdf, paramVec,
 			infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), exponentialLr_lambda, acErr))
 	{
@@ -1320,7 +1320,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 		return (false);
 	}
 
-	paretoLrFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+	this->paretoLrFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), paretoLr_alpha, acErr))
 	{
 		cout << "paretoLrFitting alpha" << endl;
@@ -1332,7 +1332,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 		return (false);
 	}
 
-	paretoMlhFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+	this->paretoMlhFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), paretoMlh_alpha, acErr))
 	{
 		cout << "paretoMlhFitting alpha" << endl;
@@ -1344,7 +1344,7 @@ bool ModelFitter::test_fitModelsInterArrival()
 		return (false);
 	}
 
-	cauchyFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
+	this->cauchyFitting(interArrival, *interArrivalCdf, paramVec, infoCriterion);
 	if (!RegressionTests::compareDouble(paramVec(0), cauchy_gamma, acErr))
 	{
 		cout << "cauchyFitting gamma " << paramVec(0) << endl;
@@ -1367,7 +1367,7 @@ bool ModelFitter::test_modelSelection()
 //mat M;
 //M.load("CppAlgorithms/data_sample.txt");
 //vec interArrival = sort(M.col(3)) + min_time;
-	vec interArrival = sort(interArrivalSample) + min_time;
+	vec interArrival = sort(this->interArrivalSample) + this->min_time;
 	int m = interArrival.size();
 
 	list<double> list_interArrival;
@@ -1376,10 +1376,10 @@ bool ModelFitter::test_modelSelection()
 	{
 		list_interArrival.push_back(interArrival(i));
 	}
-	interArrivalCdf = empiricalCdf(list_interArrival);
+	interArrivalCdf = this->empiricalCdf(list_interArrival);
 
 	list<StochasticModelFit>* modelList = NULL;
-	modelList = fitModelsInterArrival(list_interArrival, "aic");
+	modelList = this->fitModelsInterArrival(list_interArrival, "aic");
 
 //int numberOfModels = modelVet[0].size;
 //for (int i = 0; i < numberOfModels; i++)
