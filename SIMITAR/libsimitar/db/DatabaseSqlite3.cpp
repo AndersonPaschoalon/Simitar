@@ -213,7 +213,7 @@ double DatabaseSqlite3::max(std::string column, std::string table,
 
 	this->max(column, table, joinTable1, table1_constraint, joinTable2,
 			table2_constaint, where_constraint, out_str);
-	value = std::stof(out_str);
+	value = std::stod(out_str);
 
 	return (value);
 }
@@ -350,7 +350,7 @@ void DatabaseSqlite3::string_to_double(std::list<std::string> inlist,
 	for (std::list<std::string>::iterator it = inlist.begin();
 			it != inlist.end(); it++)
 	{
-		outlist.push_back(std::stof(*it));
+		outlist.push_back(std::stod(*it));
 	}
 }
 
