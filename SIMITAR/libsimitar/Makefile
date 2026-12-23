@@ -40,10 +40,10 @@ LD 			:= g++ -shared -o
 RM 			:= rm -rf
 
 #
-CPP_FILES 	:= $(wildcard $(SRC_DIR)/*.cpp) # do not change
+CPP_FILES 	:= $(wildcard $(SRC_DIR)/*/*.cpp) # do not change
 
 #
-H_FILES 	:= $(wildcard $(HEADER_DIR)/*.h) # do not change
+H_FILES 	:= $(wildcard $(HEADER_DIR)/*/*.h) # do not change
 
 #
 OBJ_FILES 	:= $(addprefix $(OBJ_DIR)/,$(notdir $(CPP_FILES:.cpp=.o))) # do not change
@@ -107,7 +107,9 @@ $(SHARED_LIB): $(OBJ_FILES)
 	echo "\nTODO"
 	#$(LD) $@  $^ 
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+# sources live in core/, db/, flows/ and utils/
+vpath %.cpp $(SRC_DIR)/core $(SRC_DIR)/db $(SRC_DIR)/flows $(SRC_DIR)/utils
+$(OBJ_DIR)/%.o: %.cpp
 	mkdir -p $(OBJ_DIR)
 	@printf  "\n* Compiling: $< -> $@"
 	@$(START_TIME)

@@ -4,12 +4,17 @@
 #include <cstdint>
 #include <random>
 #include <tclap/CmdLine.h>
-#include <PlogMacros.h>
-#include <NetworkTrace.h>
-#include <DummyFlow.h>
-#include <Defines.h>
-#include <Protocol.h>
-#include <SimitarWorkspace.h>
+#include "utils/PlogMacros.h"
+#include "core/NetworkTrace.h"
+#include "flows/DummyFlow.h"
+#include "core/Defines.h"
+#include "core/Protocol.h"
+#include "utils/SimitarWorkspace.h"
+
+using namespace simitar;
+using namespace simitar::core;
+using namespace simitar::flows;
+using namespace simitar::utils;
 
 /**
  * Print an error message if the input argument is an invalid balue

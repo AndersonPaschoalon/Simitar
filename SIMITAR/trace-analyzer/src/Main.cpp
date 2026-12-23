@@ -13,15 +13,21 @@
 #include <tclap/CmdLine.h>
 #include <vector>
 // Simitar
-#include <DatabaseInterface.h>
-#include <TraceDbManager.h>
-#include <DataProcessor.h>
-#include <DummyFlow.h>
-#include <NetworkTrace.h>
-#include <Defines.h>
-#include <Protocol.h>
-#include <cfunctions.h>
-#include <SimitarWorkspace.h>
+#include "db/DatabaseInterface.h"
+#include "db/TraceDbManager.h"
+#include "core/DataProcessor.h"
+#include "flows/DummyFlow.h"
+#include "core/NetworkTrace.h"
+#include "core/Defines.h"
+#include "core/Protocol.h"
+#include "utils/cfunctions.h"
+#include "utils/SimitarWorkspace.h"
+
+using namespace simitar;
+using namespace simitar::core;
+using namespace simitar::db;
+using namespace simitar::flows;
+using namespace simitar::utils;
 
 void cli_error_messege(std::string arg, std::string arg_name,
 		std::string expected_values);
