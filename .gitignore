@@ -1,0 +1,30 @@
+# Build outputs
+build/
+*.o
+*.a
+*.so
+*.exe
+gmon.out
+SIMITAR/libsimitar/obj/
+SIMITAR/trace-analyzer/obj/
+SIMITAR/tests/integration/obj/
+SIMITAR/tests/unity/obj/
+SIMITAR/simitar-gen/simitar-gen
+SIMITAR/trace-analyzer/trace-analyzer
+SIMITAR/tests/integration-tests
+SIMITAR/tests/unity-tests
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# IDE metadata
+.idea/
+SIMITAR/.metadata/
+
+# LaTeX intermediates
+*.aux
+*.out
+*.synctex.gz
+Docs/**/main.log
