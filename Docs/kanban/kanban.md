@@ -143,6 +143,40 @@ Organizar os .h/.cpp da `libsimitar` em namespaces, para facilitar a análise (p
 `utils/` (`simitar::utils`). Includes com a pasta (`"core/NetworkTrace.h"`). Sem mudança de comportamento: CTD do
 skype e geração com seed 42 idênticas às de antes.
 
+#### ✅🎬📉 Ajustes de cauda pesada perdem pacotes no gerador
+
+Achado das medições do gerador libtins (2026-12-23, `TechnicalReport.md` 4.2–4.3): os ajustes de cauda pesada
+escolhidos pelo AIC/BIC com parâmetro de forma < 1 perdem a maior parte dos pacotes. No `lgw10s` (seed 7):
+`pareto-ml` 27% (59 fluxos), `weibull` 8,8% (10 fluxos); no teste de 4 fluxos, Pareto α = 0,19 enviou 4/367 e
+Weibull forma 0,12 enviou 22/190.
+
+**Decisão (2026-12-23):** descartar ou truncar o que o AIC/BIC escolheu contraria a filosofia do SIMITAR; não fazer.
+A limitação vira um trade-off explícito, escolhido por quem gera o tráfego.
+
+**Concluído (2026-12-23), `dev/v0.5`:** `simitar-gen -c/--flow-termination-criteria timeout|packet-count`
+(padrão `timeout`, o comportamento anterior). Medido com seed 42 nos 4 fluxos:
+- `timeout`: 794/802, 498/500, 4/367, 22/190 (igual a antes);
+- `packet-count`: exponencial e normal enviam tudo (802/802, 500/500); Pareto α = 0,19 e Weibull 0,12 não terminam
+  em 5 min (um sorteio da cauda pode durar horas): o Pareto parou após 6 pacotes, o Weibull mandou 52 em 70 s.
+A regra intermediária ficou em um card próprio ("Critério de término intermediário").
+
+#### ✅🎬🧮 Ajuste da Cauchy diverge (teste All fitting)
+
+Falha do teste de unidade "All fitting": o ajuste da Cauchy por gradiente descendente diverge nos dados do teste
+(x0 = −43,6 contra 0,00575 esperado).
+
+**Causa e correção (2026-12-23), `dev/v0.5`:** não era o método, era um bug de digitação. Em `DataProcessor.h`,
+`double almost_zero = 000001;` é um literal **octal** igual a 1 (não 1e-6). A Cauchy limita a CDF empírica a
+[almost_zero, almost_one] antes de `tan(π(F − 1/2))`; com almost_zero = 1, toda a CDF virava 1 e todo y virava
+tan(π/2) ≈ 1,6e16. Corrigido para `0.000001`: "All fitting" passa com os parâmetros esperados.
+- O bug existe desde 2017 (`7f59e89`), só no C++. A dissertação (cap. 4) descreve o piso de 1e-6 e suas tabelas vêm
+  do protótipo em Octave, então os resultados dela não são afetados. A frase da dissertação de que a Cauchy ajusta
+  mal "por causa da divergência rápida da tangente" vale para o C++ por causa deste bug.
+- Os defaults do C++ (γ = 1,94, x0 = −7,25) são o resultado do Octave para o bigFlows.
+- No skype, nenhum fluxo mudou de modelo selecionado; a Cauchy subiu de 7ª para 6ª em 1 fluxo.
+
+Os desdobramentos (regressão linear uniforme, novo modelo robusto) estão em cards próprios.
+
 ---
 
 ## 🚧 Em andamento / próximo imediato
@@ -169,33 +203,56 @@ README apontando para os sucessores, e o arquivamento no GitHub.
 
 ## 📋 Backlog
 
-#### ⬜🎬📉 Ajustes de cauda pesada perdem pacotes no gerador
+#### ⬜🎬⚖️ Critério de término intermediário (80% pacotes / 80% tempo)
 
-Achado das medições do gerador libtins (2026-12-23, `TechnicalReport.md` 4.2–4.3): os ajustes de cauda pesada
-escolhidos pelo AIC/BIC com parâmetro de forma < 1 perdem a maior parte dos pacotes. No `lgw10s` (seed 7):
-`pareto-ml` 27% (59 fluxos), `weibull` 8,8% (10 fluxos); no teste de 4 fluxos, Pareto α = 0,19 enviou 4/367 e
-Weibull forma 0,12 enviou 22/190. Pareto com α ≤ 1 tem média infinita; a Weibull de forma 0,12 tem média cerca de
-dois milhões de vezes a mediana: poucos sorteios passam da janela on.
+Ideia do usuário (2026-12-23), para testar depois; **não implementar ainda**.
 
-Mesma lição do OpenLiTGen: o ajuste por MLE preserva a forma, não a média.
+Critério de término intermediário entre `timeout` e `packet-count` (`--flow-termination-criteria`):
+- se a janela on estourou e já saíram ≥ 80% dos pacotes do período, termina;
+- se os pacotes do período já saíram e já passou ≥ 80% do tempo on, termina.
 
-Opções (decidir antes de implementar):
-- checar a média do modelo ajustado contra a média amostral e descartar o ajuste que divergir demais (no
-  trace-analyzer, antes da ordenação por AIC/BIC);
-- truncar a distribuição na duração do período on (no gerador);
-- manter como está (perda consciente) e só documentar.
+Pontos a definir: o que fazer quando a janela estoura com < 80% dos pacotes (continuar até 80%? limite de tempo
+extra?), já que é o caso das caudas pesadas, em que o modo `packet-count` não termina na prática (ver
+`TechnicalReport.md`, 4.2). Os 80% podem virar parâmetro. Avaliar com os 4 fluxos (seed 42) e o `lgw10s`, como nos
+outros dois modos.
+
+#### ⬜🎬📐 Regressão linear uniforme (desacoplar do modelo)
+
+Pergunta do usuário (2026-12-23): é factível e simples desacoplar a regressão linear do modelo, para ela ser
+uniforme em vez de uma por modelo?
+
+**Análise (2026-12-23):** sim, e é menor do que parece, porque metade já está feita.
+- A regressão já é uma só: `DataProcessor::gradientDescendent(X, y, lr, iters, theta)`, comum aos 4 modelos por LR.
+- O que cada modelo repete é o "envelope": linearizar (x = h(t), y = g(F(t))), montar `featureMatrix`, chamar a
+  regressão, converter θ nos parâmetros, cair no default se não forem reais positivos, calcular AIC/BIC. Cada um dos
+  4 (`weibullFitting`, `exponentialLrFitting`, `paretoLrFitting`, `cauchyFitting`) é uma cópia disso com 3 linhas
+  diferentes.
+- Refatoração: uma descrição por modelo {h, g, θ → parâmetros, defaults} e uma função genérica
+  `linearRegressionFit(descrição, dados)`. Sem mudar resultado nenhum; testável com o "All fitting".
+
+**Ponto para decidir:** o gradiente descendente tem passo fixo (0,01) e 1500 iterações, sem critério de
+convergência; uma regressão de 2 parâmetros tem solução fechada (mínimos quadrados, equações normais 2×2). Com ela
+não há divergência e o backtracking fica desnecessário, mas os parâmetros dos 4 modelos mudam em todo CTD (e com eles
+o ranking por AIC/BIC). Opções: (1) só a refatoração, mantendo o gradiente; (2) refatoração + backtracking no
+gradiente; (3) refatoração + solução fechada.
+
+Divergência → defaults ("eles que lutem"): já é o comportamento atual quando os parâmetros saem não positivos ou NaN
+(`isRealPositive`); falta só checar também o x0 da Cauchy e o histórico de custo (`J_history`, hoje calculado e
+ignorado).
 
 ---
 
 ## 🧊 Idea Pool
 
-#### 🧊🎬🧮 Ajuste da Cauchy diverge (teste All fitting)
+#### 🧊🎬🧪 Novo modelo: Cauchy por estimadores robustos
 
-Falha pré-existente do teste de unidade "All fitting": o ajuste da Cauchy por gradiente descendente diverge nos
-dados do teste (x0 = −43,6 contra 0,00575 esperado). Já falhava antes da refatoração de 2026-12 e não foi alterado.
+Ideia (2026-12-23): um **novo** modelo estocástico, a Cauchy estimada por estimadores robustos: x0 = mediana e
+γ = metade da amplitude interquartil (Q3 − Q1)/2. Entra como mais um candidato (ex. `cauchy-rb`), ao lado da
+`cauchy` por regressão linear, e o AIC/BIC decide, como já acontece com `exponential-me`/`exponential-lr` e
+`pareto-ml`/`pareto-lr`.
 
-Caminhos: ponto inicial pela mediana e meia-amplitude interquartil (estimadores robustos da Cauchy), controle de
-passo (backtracking), ou trocar por MLE numérico.
+Custo: uma função de ajuste, o nome no `StochasticModelFit`, o sorteio no `StochasticSampler` (mesma família) e o
+rótulo no XML (v1 e v2). Sem impacto nos modelos existentes.
 
 ---
 

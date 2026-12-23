@@ -13,11 +13,12 @@ sizes from the models the analyzer selects. The library is organized in
 namespaces, and the repository no longer versions build outputs. The
 decisions and measurements are in
 `Docs/technical-report/TechnicalReport.md`; the release names are in
-`Docs/Releases.md`. Known issues: heavy-tailed fits with a shape below
-one (`pareto-ml`, `weibull`) send far fewer packets than captured; the
-Cauchy fit diverges in the unit test "All fitting"; only the D-ITG engine
-reads the `.ms.xml` descriptors correctly, so the other engines must use
-the `.sec.xml` ones. The release has not been tagged yet. Earlier
+`Docs/Releases.md`. Known issues: with heavy-tailed fits whose shape is
+below one (`pareto-ml`, `weibull`), an "on" period either sends far fewer
+packets than captured (`--flow-termination-criteria timeout`, the default)
+or practically never ends (`packet-count`); only the D-ITG engine reads
+the `.ms.xml` descriptors correctly, so the other engines must use the
+`.sec.xml` ones. The release has not been tagged yet. Earlier
 releases are listed on the GitHub releases page.
 
 #### Major changes
@@ -30,9 +31,10 @@ releases are listed on the GitHub releases page.
   Makefiles, `data/config/dependences-install.sh` and the links of `bin/`:
   `cmake -S . -B build && cmake --build build -j`, with the executables in
   `build/bin/`. The system packages are listed in `apt-packages.txt`
-  (`xargs -a apt-packages.txt sudo apt-get install -y`); plog and
-  rapidxml come from `deps/`, and tclap from the system or from
-  `FetchContent`.
+  (`xargs -a apt-packages.txt sudo apt-get install -y`). plog and
+  rapidxml are versioned as sources in `SIMITAR/third_party/`, one folder
+  per library and version (see its `README.md`); tclap comes from the
+  system or from `FetchContent`. The `deps/` folder of tarballs is gone.
 - **Version in one place.** `project(VERSION 0.5.0.0)` and the version
   name in `CMakeLists.txt` generate `utils/Version.h`; the workspace
   script no longer exports `SIMITAR_VERSION_TAG` and
@@ -55,6 +57,11 @@ releases are listed on the GitHub releases page.
   delays, and stops at the end of the window, logging the packets sent
   against the packets expected. It used to send the packets of the whole
   flow at once, in every period, with a fixed size.
+- **`simitar-gen -c/--flow-termination-criteria timeout|packet-count`.**
+  What ends an "on" period when the drawn intervals do not fit in it:
+  `timeout` (default) keeps the captured duration and drops the packets
+  left; `packet-count` keeps the captured number of packets and extends the
+  period as needed.
 - **`simitar-gen -s/--seed <n>`.** Each flow derives its own seed from
   it, so a run can be repeated; without it, the seed comes from the
   operating system and is logged.
@@ -73,6 +80,10 @@ releases are listed on the GitHub releases page.
 
 #### Fixes
 
+- The Cauchy fit never converged in the C++ code: the lower clamp of its
+  CDF, `almost_zero`, was written `000001`, an octal literal equal to 1.
+  It is now `0.000001`, and the unit test "All fitting" passes. The
+  thesis results, computed by the Octave prototype, are not affected.
 - The trace analyzer aborted with `buffer overflow detected` on large
   traces (for instance `lgw10s`): `NetworkTrace::writeToFile` formatted
   values into fixed-size buffers. It now sizes every string and allocates

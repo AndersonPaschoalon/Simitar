@@ -31,7 +31,11 @@ reproducible seed and a timer that combines `select()` with polling. On a
 10-second capture of 3351 flows, the generator runs every flow to the end
 and sends 83.3% of the captured packets: more than 98% for the light-tailed
 models, and much less for the heavy-tailed fits with a shape parameter
-below one, whose draws exceed the "on" window. We also assess the
+below one, whose draws exceed the "on" window. Rather than overriding the
+models the criterion selects, we expose this trade-off as an option: an
+"on" period ends either at its captured duration or at its captured
+number of packets. We also found that the Cauchy fit of the C++ code never
+worked, because of an octal literal, and fixed it. We also assess the
 modeling of the "on" and "off" periods, which the code accommodates
 without structural changes but which our traces cannot support
 statistically.
@@ -158,7 +162,8 @@ We started from the last commit of the main branch (2019). On Linux Mint
 
 We kept every modeling algorithm of the analyzer: the CTD it writes on
 the traces of the repository is the same, byte for byte, before and after
-this work, except for the fixes of Section 3.3. The only part we rewrote
+this work, except for the fixes of Section 3.3 (the model name
+`pareto-lr` and the parameters of the Cauchy fit). The only part we rewrote
 is the libtins engine, whose design was never finished. The version, now
 `0.5.0.0`, is declared once, in `SIMITAR/CMakeLists.txt`.
 
@@ -178,11 +183,15 @@ The system libraries (SQLite, Armadillo, libtins) are found with
 `find_package` or `find_path`; when one is missing, the configuration
 stops and names the package to install. The file `apt-packages.txt`
 lists every system package, one per line, so that one command installs
-them. The header-only dependencies need no installation: plog and
-rapidxml are extracted from the archives already versioned in `deps/`
-into the build folder, and tclap comes from the system package when
-present, or is otherwise downloaded with `FetchContent`, with its hash
-checked. This is the arrangement we chose for every project in this
+them. The header-only dependencies need no installation. The sources of
+plog and rapidxml are versioned in `SIMITAR/third_party/`, one folder per
+library and version, with their licenses; they used to be tarballs,
+extracted at build time. The tarball of plog carried no version: by
+comparing it with the upstream history, we identified it as commit
+`c92a162` (version 1.1.2 plus nine commits) with a local patch of two
+includes, which `third_party/README.md` records. tclap comes from the
+system package when present, or is otherwise downloaded with
+`FetchContent`, with its hash checked. This is the arrangement we chose for every project in this
 workspace: uv for Python, CMake for C++, and a list of system packages
 (a declarative environment manager such as pixi is left for a later
 evaluation).
@@ -257,6 +266,24 @@ periods overflowed it: the `skype` trace analyzed with `--min-off 0.05`,
 which gives 113 periods to one flow, aborted with `stack smashing
 detected`. We removed the dead lines; with them gone, the same run
 completes, and the default runs write the same CTD.
+
+**The Cauchy fit.** The unit test "All fitting" failed on the Cauchy fit:
+the gradient descent returned a location of −43.6 where 0.00575 was
+expected. The cause was not the method but a literal. The Cauchy fit
+linearizes the empirical CDF F with `tan(π(F − 1/2))`, which diverges at
+F = 0 and F = 1, so it first clamps F to `[almost_zero, almost_one]`. In
+`DataProcessor.h`, `almost_zero` was written `000001`, an octal literal
+equal to 1, not 10⁻⁶: every value of F became 1, every y became
+tan(π/2) ≈ 1.6·10¹⁶, and the regression diverged. With `0.000001`, the
+test passes with the expected parameters. The thesis
+(`paschoalon-masters-thesis`, Chapter 4) describes the clamp at 10⁻⁶, and
+its tables come from the Octave prototype, not from the C++ code, so its
+results are not affected; its remark that the Cauchy fit is poor because
+of "the quick divergence of the tangent function" does apply to the C++
+code, through this literal. The default parameters the C++ code falls back
+to (γ = 1.94, x₀ = −7.25) are those the prototype found for one of the
+thesis traces. On the `skype` trace, the fix changes the selected model
+of no flow.
 
 ### 3.4 Namespaces
 
@@ -338,13 +365,24 @@ the end of the window by the delay. The "on" period thus lasts longer
 than captured, by the time the host spent working, and every interval
 keeps the drawn value.
 
-**Fewer packets than captured: an accepted loss.** The models describe
+**Fewer packets than captured: a choice between time and packets.** The models describe
 the inter-packet times of the whole flow, not of a single "on" period.
 In a short period, the drawn intervals may add up to more than its
-duration before the captured number of packets is reached. We chose not
-to force them in: the window ends at the duration of the period
-(extended as above), the remaining packets are not sent, and the engine
-logs how many packets it sent out of how many were expected. The
+duration before the captured number of packets is reached. The engine
+must then give up either the duration of the period or its number of
+packets, and `simitar-gen -c/--flow-termination-criteria` chooses which:
+
+- `timeout`, the default: the window ends at the duration of the period
+  (extended as above), and the remaining packets are not sent, an
+  accepted loss;
+- `packet-count`: the period ends when its captured number of packets has
+  been sent, and the window grows to hold every drawn interval.
+
+We considered, and rejected, removing the loss in the analyzer, by
+rejecting or truncating the heavy-tailed fits: the model of each flow is
+the one the information criterion selects, and that choice is the core of
+SIMITAR (`aic-bic-inter-packet-models`). In both modes the engine logs
+how many packets it sent out of how many were expected. The
 comparison with the window is made in seconds, as a floating-point
 number, before converting to a clock duration: a draw from a heavy tail
 may exceed the range of the clock type, and the conversion itself clamps
@@ -363,7 +401,12 @@ needs no receiver.
 
 The second unfinished feature is a stochastic model of the "on" and
 "off" periods of each flow, in place of the replay of the captured
-durations. We assessed it without implementing it.
+durations. The replay was a deliberate choice of the thesis
+(`paschoalon-masters-thesis`, Chapter 3): as in Harpoon
+(`harpoon-flow-level-traffic-generator`), a deterministic sequence of
+periods keeps the diurnal behavior of the capture, which a stationary
+distribution loses. We assessed the stochastic alternative without
+implementing it.
 
 The code accommodates it without structural changes. The fitting
 function of the inter-packet times, `DataProcessor::fitModelsInterArrival`,
@@ -436,9 +479,19 @@ of the model, and the coefficient of variation is that of the family
 Pareto distribution with α ≤ 1 has an infinite mean, and a Weibull with a
 shape of 0.12 has a mean nearly two million times its median: a few draws
 exceed the whole window, which then ends. This is the accepted loss of
-Section 3.5, but its size shows a limit of the selection itself: the
-maximum-likelihood fit chosen by the criterion matches the shape of the
-distribution, not its mean, the same lesson we drew from OpenLiTGen.
+the `timeout` mode (Section 3.5); its size reflects the fit itself, which
+matches the shape of the distribution, not its mean, the same lesson we
+drew from OpenLiTGen.
+
+The `packet-count` mode shows the other side of the trade-off. With the
+same seed, the exponential and normal flows send all their packets (802
+and 500), over 10.0 s, as captured. The two heavy-tailed flows do not end
+within five minutes: the Pareto flow stopped after 6 packets, waiting for
+a drawn interval of hours, and the Weibull flow sent 52 packets over 70 s
+before a similar draw. With such fits, `packet-count` preserves the
+number of packets only in principle, and `timeout` is the practical
+choice. A rule in between, which ends a period once most of its packets
+or most of its duration are reached, is left for future work.
 
 The constant model motivated the tolerance of the window: before it,
 the flows of the `lgw10s` trace with a constant model sent 86.7% of their
@@ -474,14 +527,21 @@ in 0.2 s. The time of `lgw10s` grows with its number of flows; we did not
 profile it. On the traces the original code could process, the CTD is
 identical to the one it wrote (Section 3.3).
 
-### 4.5 Tests
+### 4.5 Tests and round trip
 
-The unit tests pass, except "All fitting", which already failed before
-this work: the gradient descent of the Cauchy fit diverges on the test
-data (location −43.6 against 0.00575). We left it as it is (Appendix B).
-The test "Read and Write to the XML" failed because its fixture still had
-an attribute the CTD no longer writes (`trafficGenEngine`); we fixed the
-fixture.
+All the unit tests pass. "All fitting", which failed since 2017, passes
+since the fix of the Cauchy fit (Section 3.3). The test "Read and Write to
+the XML" failed because its fixture still had an attribute the CTD no
+longer writes (`trafficGenEngine`); we fixed the fixture.
+
+We also closed the loop of the four components. The sniffer read the
+pcap captured from the generator in the `timeout` mode of Section 4.2,
+in 2.4 s, and the analyzer modeled it again. The selected models of the
+two light-tailed flows are recovered: an exponential with a rate of 79.6
+packets per second, against 80.3 in the original CTD, and a normal with a
+mean of 20.05 ms and a standard deviation of 0.82 ms. The two heavy-tailed
+flows sent too few packets to be fitted (fewer than `--min-pkts`), and the
+analyzer gives them the constant model.
 
 ## 5 Conclusion
 
@@ -491,9 +551,10 @@ repository; and its libtins engine, for the first time, generates traffic
 from the models the analyzer selects. With a light-tailed model, the
 generated intervals have the mean and the variability of the model, and
 the run is reproducible from its seed. The heavy-tailed fits selected by
-the criterion lose most of their packets, which is the main limitation we
-leave: it points to a check of the mean of the fitted model, or to a
-truncation of the distribution at the duration of the "on" period. The
+the criterion lose most of their packets when the duration of each "on"
+period is kept, and do not end when its number of packets is kept; the
+user chooses between the two, and a rule in between is the main point we
+leave open. The
 stochastic modeling of the "on" and "off" periods fits the code but not
 our traces, and would require longer captures or a model per class of
 flow. With this release, the project is closed; its ideas continue in
@@ -501,9 +562,10 @@ OpenLiTGen and in the GAN-based generator.
 
 ## References
 
-* (`paschoalon-masters-thesis`): Paschoalon, Á.d.S.: SIMITAR: Synthetic and Realistic Network Traffic Generation. Master's thesis, Faculty of Electrical and Computer Engineering, University of Campinas (UNICAMP), Campinas, Brazil (2019)
+* (`paschoalon-masters-thesis`): Paschoalon, Á.d.S.: SIMITAR: Synthetic and Realistic Network Traffic Generation. Master's thesis, Faculty of Electrical and Computer Engineering, University of Campinas (UNICAMP), Campinas, Brazil (2019). Sources and PDF in this repository: `Docs/Thesis/`
 * (`aic-bic-inter-packet-models`): Paschoalon, A.d.S., Rothenberg, C.E.: Automated selection of inter-packet time models through information criteria. IEEE Networking Letters (2019), doi:10.1109/LNET.2019.2905364
 * (`litgen-lightweight-traffic-generator`): Rolland, C., Ridoux, J., Baynat, B.: LiTGen, a lightweight traffic generator: Application to P2P and mail wireless traffic. In: Proceedings of the 8th International Conference on Passive and Active Network Measurement (PAM'07), pp. 52–62. Springer-Verlag, Berlin, Heidelberg (2007)
+* (`harpoon-flow-level-traffic-generator`): Sommers, J., Kim, H., Barford, P.: Harpoon: A flow-level traffic generator for router and network tests. SIGMETRICS Perform. Eval. Rev. 32(1), 392 (2004)
 * (`simitar`): Paschoalon, A.: Simitar. https://github.com/AndersonPaschoalon/Simitar
 * (`libtins`): libtins: packet crafting and sniffing library. http://libtins.github.io/
 * (`iperf`): iPerf, the network bandwidth measurement tool. https://iperf.fr/
@@ -531,7 +593,8 @@ location. `popen2` checks the result of `pipe()`.
 docstring escape; root privilege only for live captures; the sniffer's
 log files untracked.
 
-**A.4 Analyzer: fixes.** `NetworkTrace::writeToFile` without fixed
+**A.4 Analyzer: fixes.** `almost_zero` of the Cauchy fit was the octal
+literal `000001`, now `0.000001`; `NetworkTrace::writeToFile` without fixed
 buffers; the dead debug string of `calcOnOff` removed; `parseDelimitedList` for the lists read from the XML;
 `SimitarWorkspace` with `std::string`; destructor of `NetworkFlow`;
 `pareto-lt` corrected to `pareto-lr`; default CTD format back to v1; v2
@@ -546,7 +609,15 @@ and the namespaces of Section 3.4; no change of behavior.
 Section 3.5; seed per flow (`NetworkFlow::setRandomSeed`,
 `NetworkTrace::setRandomSeed`) and `simitar-gen -s/--seed`; the dummy
 engine waits with `PreciseTimer`, which also fixes an uninitialized
-variable of its former polling mode.
+variable of its former polling mode. `simitar-gen
+-c/--flow-termination-criteria timeout|packet-count`
+(`NetworkFlow::setTerminationCriterion`,
+`NetworkTrace::setTerminationCriterion`).
+
+**A.8 Dependencies: third_party.** plog and rapidxml versioned as sources
+in `SIMITAR/third_party/`, with their licenses and origin; the rest of
+`deps/` (libtins and iperf tarballs, zip copies of SIMITAR's own sources)
+removed.
 
 **A.7 Tests: fixture.** `data/test/test-trace.xml` without the
 deprecated `trafficGenEngine` attribute.
@@ -556,13 +627,18 @@ deprecated `trafficGenEngine` attribute.
 We leave the following points open, in the order in which we would
 address them.
 
-1. **Heavy-tailed fits lose packets** (Section 4.2). Possible remedies: a
-   check that rejects a fit whose mean differs too much from the sample
-   mean, or a truncation of the distribution at the duration of the "on"
-   period.
-2. **The Cauchy fit diverges** on the data of the unit test
-   (Section 4.5); the gradient descent needs a better starting point or
-   a step control.
+1. **A termination rule between time and packets** (Section 4.2): for
+   instance, end a period once 80% of its packets are sent after its
+   duration has passed, or once 80% of its duration has passed after its
+   packets are sent.
+2. **The linear regressions** run a gradient descent with a fixed step and
+   number of iterations, and no convergence test. The four fits that use
+   it share the regression but each repeats its own linearization,
+   fallback to default parameters and information criteria; one generic
+   fit, parameterized by the linearization of each model, would remove
+   the repetition, and a step control or the closed-form solution of the
+   least squares would guarantee convergence. The closed form would change
+   the parameters of these four models in every CTD.
 3. **Time scale of the CTD in milliseconds.** The analyzer writes one CTD
    in seconds (`.sec.xml`) and one in milliseconds (`.ms.xml`), but only
    the D-ITG engine sets the millisecond scale: the other engines read a
@@ -574,5 +650,3 @@ address them.
    (Section 4.4), not profiled.
 6. **Iperf and D-ITG engines** were not exercised in this work: neither
    tool is packaged with the build, and our changes did not touch them.
-7. **Sniffer on a pcap file** was checked only up to the listing of the
-   database, since tshark was not installed on the test host.
