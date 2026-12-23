@@ -19,40 +19,48 @@ The traffic generator is not attached to a especific technology. It has a flow s
 
 ## 2. Quick installation Guide
 
-Clone this project directory:
+Clone the repository and go to the SIMITAR root directory:
 ```bash
-git clone https://github.com/AndersonPaschoalon/ProjetoMestrado
+git clone https://github.com/AndersonPaschoalon/Simitar
+cd Simitar/SIMITAR/
 ```
-Go to SIMITAR root directory:
+Install the system packages listed in `apt-packages.txt` (Ubuntu/Debian):
 ```bash
-cd Projeto/Mestrado/SIMITAR/
+xargs -a apt-packages.txt sudo apt-get install -y
 ```
-Run the `build.py` script. This is a script used to simplify the installarion of dependencies and build process. Type:
+Build the C++ components with CMake. The header-only dependencies (plog,
+rapidxml and tclap) need no installation: CMake takes them from `deps/` or
+downloads them. The executables are placed at `build/bin/`:
+```bash
+cmake -S . -B build
+cmake --build build -j
 ```
-./build.py --deps
+The sniffer is written in Python, and its environment is managed by
+[uv](https://docs.astral.sh/uv/); `uv run` creates it on the first execution:
+```bash
+uv run sniffer/sniffer-cli.py --help
 ```
-Types `y/Yes` for any request of confimation. To build type:
+Finally, load the workspace variables. The script may be sourced from any
+directory, and it also puts `build/bin/` in the `PATH`:
+```bash
+source data/config/simitar-workspace-config.sh
 ```
-./build.py --clean
-./build.py --build
-```
-These commands will ensure all required directories are created, and run `make clean` and `make` for each component in the right order. Link for all the binaries will be placed at `bin/`. This application use absoluthe paths for the files, so you may execute any executable from any place. These links and executables are equivalent:
 
-
-| executable                    | link                       |
-|-------------------------------|----------------------------|
-| sniffer/sniffer-cli.py        | bin/simitar-sniffer        |
-| trace-analyzer/trace-analyzer | bin/simitar-trace-analyzer |
-| simitar-gen/simitar-gen       | bin/simitar-gen            |
+| component      | executable                                                   |
+|----------------|--------------------------------------------------------------|
+| Sniffer        | `uv run sniffer/sniffer-cli.py`                              |
+| Trace Analyzer | `build/bin/trace-analyzer`                                   |
+| Traffic Generator | `build/bin/simitar-gen`                                   |
+| Tests          | `build/bin/unity-tests`, `build/bin/integration-tests`       |
 
 ## 3. Components and apps
 
 SIMITAR is composed of 4 components:
 
-- Sniffer (`sniffer/sniffer-cli.py` or `bin/simitar-sniffer`) : Capture data from the pcap files or live captures.
-- Database (`data/db/Trace.db`): local database for the capture traces.
-- Trace Analyzer (`trace-analyzer/trace-analyzer` or `bin/trace-analyzer`):  creates the XML file (Compact Trace Descriptor) used by simitar-gen to create a synthetic traffic. The files are placed at the directory `/data/xml/`. Some pre-generated Compact Trace Descriptor files are already placed there. 
-- Traffic Generator (`simitar-gen/simitar-gen` or `bin/simitar-gen`): creates the sysnthetic traffic. A component diagram of the wole project is placed in the image below.
+- Sniffer (`sniffer/sniffer-cli.py`) : Capture data from the pcap files or live captures.
+- Database (`data/db/trace.db`): local database for the capture traces.
+- Trace Analyzer (`build/bin/trace-analyzer`):  creates the XML file (Compact Trace Descriptor) used by simitar-gen to create a synthetic traffic. The files are placed at the directory `/data/xml/`. Some pre-generated Compact Trace Descriptor files are already placed there. 
+- Traffic Generator (`build/bin/simitar-gen`): creates the sysnthetic traffic. A component diagram of the wole project is placed in the image below.
 
 <p align="center">
 	<img src="https://github.com/AndersonPaschoalon/ProjetoMestrado/blob/master/SIMITAR/data/misc/architecture-diagram.png" width="400" >
@@ -68,17 +76,17 @@ Sniffer works collecting information about an input traffic such as a pcap file
 or a live traffic, and stores it in a sqlite3 database. It can be executed on
 the directory `sniffer/`. Eg.:
 ```bash
-./sniffer-cli.py new "intrig-traffic" live eth0 --timeout 15
+uv run sniffer-cli.py new "intrig-traffic" live eth0 --timeout 15
 ```
 This command will start and store a new capture trace on the local database. This capture will least for 15 seconds.  Ather this execution, use this command to show the capture information on the database:
 ```bash
-./sniffer-cli.py list
+uv run sniffer-cli.py list
 ```
 Trace Analyzer creates a compact trace descriptor in XML file using a saved 
 in the database. It salves the xml on the directory `data/xml/`. It can be 
 executed on the directory `trace-analyzer/`. Eg.:
 ```bash
-./trace-analyzer --trace "intrig-traffic"
+trace-analyzer --trace "intrig-traffic"
 ```
 The name passed in the `--trace` option must be the same as the one stored in the local database. Many others options are available(you may check tem typing `--help`) but none is mandatory. They may be used to control the parameters on the modelling process. After the execution, you may type on the root directory this command do check if the compact traffic trace was created:
 ```bash
@@ -89,9 +97,9 @@ The traffic generator simitar-gen is able to create traffic based on the model
 created by the traffic generator. It can be executed on the directory 
 simitar-gen/. To generate and receive the traffic, execute:
 ```bash
-sudo -E ./simitar-gen --tool iperf --mode client --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml --dst-ip 10.0.0.2
-sudo -E ./simitar-gen --tool tins --mode client --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml
-sudo -E ./simitar-gen --tool iperf --mode server --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml
+sudo -E env PATH=$PATH simitar-gen --tool iperf --mode client --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml --dst-ip 10.0.0.2
+sudo -E env PATH=$PATH simitar-gen --tool tins --mode client --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml
+sudo -E env PATH=$PATH simitar-gen --tool iperf --mode server --ether eth0 --xml ../data/xml/intrig-traffic.sec.xml
 ```
 Iperf and D-ITG  require the use of a client and a server, since it creates a 
 connection before sending any packets. Others tools like tins, require
@@ -105,17 +113,17 @@ just the operation as a client, since since it crafts packets "on the wire". It 
 Open two terminals (we recomend [terminator](https://gnometerminator.blogspot.com/p/introduction.html)). First, lets try `iperf` as packet generator engine. At SIMITAR root directory:
 ```bash
 source data/config/simitar-workspace-config.sh
-sudo -E ./bin/simitar-gen --tool iperf --mode server --ether lo  --xml data/xml/skype.sec.xml
+sudo -E ./build/bin/simitar-gen --tool iperf --mode server --ether lo  --xml data/xml/skype.sec.xml
 ```
 Than, on another terminal, execute:
 ```bash
 source data/config/simitar-workspace-config.sh
-sudo -E ./bin/simitar-gen --tool iperf --mode client --ether lo  --xml data/xml/skype.sec.xml --dst-ip 127.0.0.1
+sudo -E ./build/bin/simitar-gen --tool iperf --mode client --ether lo  --xml data/xml/skype.sec.xml --dst-ip 127.0.0.1
 ```
 To test Libtins as packet generator engine, just execute:
 ```bash
 source data/config/simitar-workspace-config.sh
-sudo -E ./bin/simitar-gen --tool tins --mode client --ether lo  --xml data/xml/skype.sec.xml --dst-ip 127.0.0.1
+sudo -E ./build/bin/simitar-gen --tool tins --mode client --ether lo  --xml data/xml/skype.sec.xml --dst-ip 127.0.0.1
 ```
 
 ### 5.2. OpenDayLight Topology Demo
@@ -194,7 +202,7 @@ wireshark &
 and start scanning the interface `h1-eth0`. To run SIMITAR, execute:
 ```
 source data/config/simitar-workspace-config.sh
- ./bin/simitar-gen --tool tins --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml
+ ./build/bin/simitar-gen --tool tins --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml
 ```
 If you go to the Wireshark window you just oppened, you will the the packets being generated, and how the bandwidth looks like over the time. Simitar will stop its execution once the whole traffic descripted by `skype.sec.xml` is executed. 
 
@@ -230,84 +238,49 @@ Run wireshark on both, and go to SIMITAR directory on both was well.  On the h8 
 ```bash
 # xterm h8
 source data/config/simitar-workspace-config.sh
- ./bin/simitar-gen --tool tins --mode server --ether h1-eth0 --xml ./data/xml/skype.sec.xml 
+ ./build/bin/simitar-gen --tool tins --mode server --ether h1-eth0 --xml ./data/xml/skype.sec.xml 
 ```
 
 Iperf need to know the IP addr of the destination, to stablishes contact. Try both commans below (in two different runs). In the first, you will just pass a single Ip address of destinations. For the second, to run properly, you will need to execute the server-side command of simitar on all hosts, from 2 to 8. The argument is a CSV file, in the format <IPAddr>,MACAddr. For iperf, there is no need for the MAC address. The MACs on the file `data/csv/ip-addrs-list1.csv` are not actually used.  
 ```bash
 # xterm h1
 source data/config/simitar-workspace-config.sh
- ./bin/simitar-gen --tool iperf --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml  --dst-ip 10.0.08
+ ./build/bin/simitar-gen --tool iperf --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml  --dst-ip 10.0.08
 ```
 ```bash
 # xterm h1
 source data/config/simitar-workspace-config.sh
- ./bin/simitar-gen --tool iperf --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml  --dst-list-ip ./data/csv/ip-addrs-list1.csv
+ ./build/bin/simitar-gen --tool iperf --mode client --ether h1-eth0 --xml ./data/xml/skype.sec.xml  --dst-list-ip ./data/csv/ip-addrs-list1.csv
 ```
 
 ## 6. Directories and files
 
-- build.py 
-Python script to helpd the installation of dependencies and build/clean process
-```bash
-./build.py --deps       # check and install (if they are not) all the dependencies
-./build --build		# build SIMITAR
-./build --clean		# clean 
-./build --remake	# clean and build
-./build --help          # desrcription of the commands
-```
-
-
-- `bin/`
-Link for executable files.
-	* `simitar-sniffer` (link to `sniffer/sniffer-cli.py`)
-	* `simitar-trace-analyzer` (link to `trace-analyzer/trace-analyzer`)
-	* `simitar-gen` (link to `simitar-gen/simitar-gen`)
-
+- `CMakeLists.txt`: the build of the C++ components (and the version number).
+- `apt-packages.txt`: the system packages, one per line.
+- `pyproject.toml` and `uv.lock`: the Python environment of the sniffer.
+- `build/`: the CMake build folder (not versioned); executables in `build/bin/`.
 - `data/`
-	* `config/`: enviroment variables and dependencies scripts.
-	* `csv/`: directory to store csv files of IP/MAC addrs.
-	* `db/`: Stores the Trace.db file
-	* `log/`: store the logfiles generated by the components
-	* `test/`: store files used by the unity and integration tests.
-	* `xml/`: stores the Compact Trace Descriptors files.
-
-- `desps/`
-Third parties software code used on this project:
-	* iperf-2.0.9-source.tar.gz
-	* rapidxml-1.13.tar.gz
-	* libtins.tar.gz
-	* plog.tar.gz
-
-
-- `libsimitar/`
-SIMITAR library and classes used by simitar components and apps.
-
-- `pcaps/`
-Used to store pcap files
-
-- `README.md`
-This description
-
-- `simitar-gen/`
-Simitar traffic generator directory
-
-- `sniffer/`
-Sniffer component directory, used to capture traffic data
-
-- `tests/`
-Unity and integration tests:
-	* `integration/` (source)  
-	* `integration-tests` (binary)
-	* `Makefile`
-	* `unity/` (source) 
-	* `unity-tests`  (binary)
-	* `xml/` (xml used by binaries)
-
--` trace-analyzer/`
-Trace Analyzer directory
-
-
+	* `config/`: the workspace variables (`simitar-workspace-config.sh`).
+	* `csv/`: CSV files of IP/MAC addresses.
+	* `db/`: the trace database, `trace.db`.
+	* `log/`: the log files of the components.
+	* `test/`: files used by the unit and integration tests.
+	* `xml/`: the Compact Trace Descriptors.
+- `deps/`: third-party archives; CMake extracts `plog.tar.gz` and
+  `rapidxml-1.13.tar.gz` into the build folder.
+- `libsimitar/`: the SIMITAR library, organized in namespaces:
+	* `core/` (`simitar::core`): the Compact Trace Descriptor, the modeling
+	  and the stochastic sampler;
+	* `flows/` (`simitar::flows`): the traffic generator engines (Dummy,
+	  Iperf, D-ITG, libtins) and their factory;
+	* `db/` (`simitar::db`): the trace database;
+	* `utils/` (`simitar::utils`): helper functions, logging, timers and
+	  the workspace settings.
+- `pcaps/`: pcap files.
+- `simitar-gen/`: the traffic generator application.
+- `sniffer/`: the sniffer component (Python).
+- `tests/`: the unit (`unity/`) and integration (`integration/`) tests.
+- `trace-analyzer/`: the Trace Analyzer application.
 
 ## 7. COMPACT TRACE DESCRIPTOR VERSION 2 - CDTv2
  
