@@ -2,6 +2,7 @@
 pcaps/*.pcap
 !libsimitar/obj/.gitkeep
 libsimitar/obj/*
+data/log/*
 !data/log/.gitkeep
 data/db/*.db
 !simitar-gen/obj/.gitkeep
