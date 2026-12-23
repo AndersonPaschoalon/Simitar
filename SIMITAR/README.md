@@ -28,9 +28,9 @@ Install the system packages listed in `apt-packages.txt` (Ubuntu/Debian):
 ```bash
 xargs -a apt-packages.txt sudo apt-get install -y
 ```
-Build the C++ components with CMake. The header-only dependencies (plog,
-rapidxml and tclap) need no installation: CMake takes them from `deps/` or
-downloads them. The executables are placed at `build/bin/`:
+Build the C++ components with CMake. The header-only dependencies need no
+installation: plog and rapidxml are versioned in `third_party/`, and tclap
+comes from the system package or is downloaded by CMake. The executables are placed at `build/bin/`:
 ```bash
 cmake -S . -B build
 cmake --build build -j
@@ -266,8 +266,8 @@ source data/config/simitar-workspace-config.sh
 	* `log/`: the log files of the components.
 	* `test/`: files used by the unit and integration tests.
 	* `xml/`: the Compact Trace Descriptors.
-- `deps/`: third-party archives; CMake extracts `plog.tar.gz` and
-  `rapidxml-1.13.tar.gz` into the build folder.
+- `third_party/`: the sources of plog and rapidxml, one folder per library
+  and version, with their licenses (see `third_party/README.md`).
 - `libsimitar/`: the SIMITAR library, organized in namespaces:
 	* `core/` (`simitar::core`): the Compact Trace Descriptor, the modeling
 	  and the stochastic sampler;

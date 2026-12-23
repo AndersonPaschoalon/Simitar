@@ -62,17 +62,11 @@ endif()
 # Header-only dependencies
 ###############################################################################
 
-# plog and rapidxml: tarballs kept in deps/, extracted into the build folder.
-set(SIMITAR_DEPS_DIR ${CMAKE_BINARY_DIR}/deps)
-foreach(archive plog.tar.gz rapidxml-1.13.tar.gz)
-    set(stamp ${SIMITAR_DEPS_DIR}/.${archive}.extracted)
-    if(NOT EXISTS ${stamp})
-        file(ARCHIVE_EXTRACT
-            INPUT ${CMAKE_CURRENT_SOURCE_DIR}/deps/${archive}
-            DESTINATION ${SIMITAR_DEPS_DIR})
-        file(TOUCH ${stamp})
-    endif()
-endforeach()
+# plog and rapidxml: sources versioned in third_party/ (see its README.md).
+set(SIMITAR_THIRD_PARTY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+set(PLOG_INCLUDE_DIR ${SIMITAR_THIRD_PARTY_DIR}/plog-1.1.2-c92a162/include)
+# included as "rapidxml-1.13/rapidxml.hpp": the version is part of the path
+set(RAPIDXML_PARENT_DIR ${SIMITAR_THIRD_PARTY_DIR})
 
 # tclap: the system package (libtclap-dev) if present, otherwise downloaded.
 find_path(TCLAP_INCLUDE_DIR tclap/CmdLine.h)
@@ -105,7 +99,8 @@ target_include_directories(simitar PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar
     ${CMAKE_BINARY_DIR}/generated)
 target_include_directories(simitar SYSTEM PUBLIC
-    ${SIMITAR_DEPS_DIR}
+    ${PLOG_INCLUDE_DIR}
+    ${RAPIDXML_PARENT_DIR}
     ${ARMADILLO_INCLUDE_DIRS}
     ${TINS_INCLUDE_DIR})
 target_link_libraries(simitar PUBLIC
