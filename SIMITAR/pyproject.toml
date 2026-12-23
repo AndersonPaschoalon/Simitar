@@ -1,0 +1,24 @@
+[project]
+name = "simitar"
+version = "0.5.0"
+description = "SIMITAR sniffer: reads a pcap file or a live capture into the SQLite trace database used by the trace-analyzer."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fnvhash>=0.1",
+    "numpy>=1.24",
+    "pyshark>=0.6",
+    "termcolor>=2.0",
+]
+
+[dependency-groups]
+# Scripts of the validation experiments in ../Tests (Mininet itself is a
+# system package, installed with apt and run as root).
+validation = [
+    "matplotlib>=3.7",
+    "plotly>=5.0",
+]
+
+[tool.uv]
+# The sniffer is a set of scripts, not an installable package.
+package = false

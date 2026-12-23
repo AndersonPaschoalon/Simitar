@@ -67,7 +67,7 @@ class Database:
         otherwise changes might be lost. You can also manage the database
         connection as a context manager, then the closing is done for you. If
         you opened the database connection with the open() method or with the
-        constructor ( \__init\__() ), you must close the connection with this
+        constructor ( __init__() ), you must close the connection with this
         method.
         :return: True in success
         """

@@ -28,3 +28,6 @@ SIMITAR/.metadata/
 *.out
 *.synctex.gz
 Docs/**/main.log
+
+# Sniffer logs
+SIMITAR/sniffer/*.log

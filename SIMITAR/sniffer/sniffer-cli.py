@@ -1,4 +1,4 @@
-#!/usr/bin/python3.5
+#!/usr/bin/env python3
 import argparse
 import re
 import sys
@@ -39,7 +39,9 @@ def requires_sudo():
         exit()
 
 def subcommand_new(args):
-    requires_sudo()
+    # only a live capture needs root privileges; reading a pcap file does not
+    if args.trace_type == 'live':
+        requires_sudo()
     if args.comment == None:
         args.comment = ""
     if args.timeout == None:
