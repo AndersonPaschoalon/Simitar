@@ -53,6 +53,15 @@ namespace core
 using db::DatabaseInterface;
 using db::TraceDbManager;
 
+/**
+ * @brief Computes the parameters of a network trace from captured data.
+ *
+ * Reads the packets of each flow from the database, computes the
+ * flow-level options, the protocol stack, the ON/OFF session times and the
+ * stochastic models (inter-departure times and packet sizes), and stores
+ * them in the flows of a NetworkTrace, which can then be written as a
+ * Compact Trace Descriptor.
+ */
 class DataProcessor
 {
 public:
@@ -260,20 +269,30 @@ private:
 			vector<unsigned int>* pktCounter, vector<unsigned int>* fileSize);
 
 	/**
+	 * Not implemented (empty body).
 	 *
-	 * @param interArrivalTimes
+	 * @param interArrivalTimes inter-arrival times of the packets
 	 */
 	void setSessionOnOffTimes(list<time_sec>& interArrivalTimes);
 
+	// Writes two vectors as two columns to the file fileName.txt.
 	void save_data_on_file(const std::string& fileName, const mat& vet1,
 			const mat& vet2);
+	// Writes a list of values, one per line, to the file fileName.txt.
 	void save_data_on_file(const std::string& fileName, std::list<double>& theList);
+	// Prints the name of a test and "ok" or "failed".
 	void printTestResult(std::string testName, bool result);
+	// Compares two matrices element by element, with a tolerance of 1e-5.
 	bool compareMat(mat& mat1, mat& mat2);
+	// Test of the quick sort.
 	bool test_QuickSort();
+	// Test of the mode computation.
 	bool test_Mode();
+	// Test of the list to C-vector conversion.
 	bool test_list_tocvector();
+	// Test of calcOnOff().
 	bool test_calcOnOff();
+	// Second test of calcOnOff().
 	bool test_calcOnOff2();
 };
 

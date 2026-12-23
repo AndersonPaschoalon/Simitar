@@ -63,14 +63,26 @@ public:
 	 * constant model with all parameters equal to zero, and AIC and BIC equals
 	 * to infinite
 	 *
-	 * @param empiricalData
-	 * @param criterion
-	 * @return
+	 * @param empiricalData inter-arrival times of the flow, in the time unit
+	 * of configure() (seconds by default); min_time is added to each one
+	 * @param criterion "aic" or "bic"
+	 * @return a new list of the fitted models, sorted from the best to the
+	 * worst; the caller must delete it
 	 */
 	//StochasticModelFit* fitModelsInterArrival(list<double>& empiricalData,
 	//		const string& criterion);
 	list<StochasticModelFit>* fitModelsInterArrival(std::list<double>& empiricalData,
 			const std::string& criterion);
+	/**
+	 * @brief Fits the packet-size models of a flow: constant, normal and
+	 * exponential (by the mean), sorted by the configured information criterion
+	 * (the constant model, with an infinite criterion, goes last). An empty list
+	 * gives NO_MODEL, and a single sample gives a CONSTANT model.
+	 *
+	 * @param empiricalData packet sizes of the flow, in bytes
+	 * @return a new list of the fitted models, sorted from the best to the
+	 * worst; the caller must delete it
+	 */
 	list<StochasticModelFit>* fitModelsPsSize(std::list<double>& empiricalData);
 
 	/**
@@ -167,8 +179,10 @@ private:
 	 */
 	double almost_one = 0.999999;
 
+	// true if val is finite and non-negative
 	bool isRealPositive(double val);
 
+	// true if both values are finite and non-negative
 	bool isRealPositive(double val1, double val2);
 
 	/**
@@ -267,8 +281,11 @@ private:
 
 	/// @return the linearization of each model fitted by regression
 	LinearizedModel weibullModel();
+	// linearization of the exponential: log(1 - F) = -lambda t
 	LinearizedModel exponentialModel();
+	// xm: the Pareto scale, fixed (the smallest sample)
 	LinearizedModel paretoModel(double xm);
+	// linearization of the Cauchy: tan(pi (F - 1/2)) = t/gamma - x0/gamma
 	LinearizedModel cauchyModel();
 
 	/**
@@ -290,11 +307,12 @@ private:
 	/**
 	 * @brief information criterion
 	 *
-	 * @param data
-	 * @param functionName
-	 * @param paramVet
-	 * @param criterion
-	 * @return
+	 * @param data the samples
+	 * @param functionName distribution family name (e.g. "weibull")
+	 * @param paramVet the fitted parameters (p1, p2); its size is the number
+	 * of parameters
+	 * @param criterion "aic" or "bic" (AIC on any other value)
+	 * @return the criterion value; infinite if it is NaN
 	 */
 	double informationCriterion(const vec& data, const std::string& functionName,
 			const vec& paramVet, const std::string& criterion);
@@ -302,20 +320,21 @@ private:
 	/**
 	 * @brief natural logarithm of likehood function
 	 *
-	 * @param data
-	 * @param functionName
-	 * @param paramVet
-	 * @return
+	 * @param data the samples
+	 * @param functionName distribution family name (e.g. "weibull")
+	 * @param paramVet the parameters (p1, p2)
+	 * @return the sum of log(pdf) over the samples; +infinity for an unknown
+	 * family
 	 */
 	double logLikehood(const vec& data, const std::string& functionName,
 			const vec& paramVet);
 	/**
 	 * @brief fit weibull alpha and betha using linear regression
 	 *
-	 * @param interArrival
-	 * @param interArrivalCdf
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival sorted samples t
+	 * @param interArrivalCdf their empirical CDF F
+	 * @param paramVec output [alpha (shape); beta (scale)]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void weibullFitting(const vec& interArrival, const vec& interArrivalCdf,
 			vec& paramVec, vec& informationCriterion);
@@ -323,9 +342,9 @@ private:
 	/**
 	 * @brief evaluate mean and standard fileSizedeviation
 	 *
-	 * @param interArrival
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival the samples
+	 * @param paramVec output [mu (mean); sigma (standard deviation)]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void normalFitting(const vec& interArrival, vec& paramVec,
 			vec& informationCriterion);
@@ -333,10 +352,10 @@ private:
 	/**
 	 * @brief evaluate lambda using linear regression
 	 *
-	 * @param interArrival
-	 * @param interArrivalCdf
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival sorted samples t
+	 * @param interArrivalCdf their empirical CDF F
+	 * @param paramVec output [lambda (rate); 0]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void exponentialLrFitting(const vec& interArrival,
 			const vec& interArrivalCdf, vec& paramVec,
@@ -345,9 +364,9 @@ private:
 	/**
 	 * @brief evaluate lambda using mean estimation
 	 *
-	 * @param interArrival
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival the samples
+	 * @param paramVec output [lambda = 1/mean; 0]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void exponentialMeFitting(const vec& interArrival, vec& paramVec,
 			vec& informationCriterion);
@@ -355,10 +374,10 @@ private:
 	/**
 	 * @brief evaluate pareto's alpha and xm using Linear regression
 	 *
-	 * @param interArrival
-	 * @param interArrivalCdf
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival sorted samples t
+	 * @param interArrivalCdf their empirical CDF F
+	 * @param paramVec output [alpha (shape); xm (scale, the smallest sample)]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void paretoLrFitting(const vec& interArrival, const vec& interArrivalCdf,
 			vec& paramVec, vec& informationCriterion);
@@ -366,10 +385,10 @@ private:
 	/**
 	 * @brief evaluate pareto's alpha and xm using maximum likehood method
 	 *
-	 * @param interArrival
-	 * @param interArrivalCdf
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival the samples
+	 * @param interArrivalCdf unused
+	 * @param paramVec output [alpha (shape); xm (scale, the smallest sample)]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void paretoMlhFitting(const vec& interArrival, const vec& interArrivalCdf,
 			vec& paramVec, vec& informationCriterion);
@@ -377,118 +396,118 @@ private:
 	/**
 	 * @brief evaluate cauchy's gamma and x0 using linear regression
 	 *
-	 * @param interArrival
-	 * @param interArrivalCdf
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival sorted samples t
+	 * @param interArrivalCdf their empirical CDF F
+	 * @param paramVec output [gamma (scale); x0 (location)]
+	 * @param informationCriterion output [AIC; BIC]
 	 */
 	void cauchyFitting(const vec& interArrival, const vec& interArrivalCdf,
 			vec& paramVec, vec& informationCriterion);
 
 	/**
-	 * @brief
+	 * @brief Constant model: the mean of the samples, with infinite AIC and BIC
 	 *
-	 * @param interArrival
-	 * @param paramVec
-	 * @param informationCriterion
+	 * @param interArrival the samples
+	 * @param paramVec output [mean; 0]
+	 * @param informationCriterion output [inf; inf]
 	 */
 	void constantFitting(const vec& interArrival, vec& paramVec,
 			vec& informationCriterion);
 
 	/**
 	 * @brief returns probability of a given
-	 * @param x
-	 * @param alpha
-	 * @param betha
-	 * @return
+	 * @param x the value
+	 * @param alpha shape
+	 * @param betha scale
+	 * @return the Weibull density at x
 	 */
 	double pdf_weibull(double x, double alpha, double betha);
 
 	/**
-	 *
-	 * @param x
-	 * @param alpha
-	 * @param betha
-	 * @return
+	 * @brief Weibull CDF, 1 - exp(-(x/betha)^alpha); zero for x < 0
+	 * @param x the value
+	 * @param alpha shape
+	 * @param betha scale
+	 * @return F(x)
 	 */
 	double cdf_weibull(double x, double alpha, double betha);
 
 	/**
-	 *
-	 * @param x
-	 * @param lambda
-	 * @return
+	 * @brief Exponential density
+	 * @param x the value
+	 * @param lambda rate
+	 * @return the density at x
 	 */
 	double pdf_exponential(double x, double lambda);
 
 	/**
-	 *
-	 * @param x
-	 * @param lambda
-	 * @return
+	 * @brief Exponential CDF, 1 - exp(-lambda x); zero for x < 0
+	 * @param x the value
+	 * @param lambda rate
+	 * @return F(x)
 	 */
 	double cdf_exponential(double x, double lambda);
 
 	/**
-	 *
-	 * @param x
-	 * @param alpha
-	 * @param xm
-	 * @return
+	 * @brief Pareto density
+	 * @param x the value
+	 * @param alpha shape
+	 * @param xm scale (minimum value)
+	 * @return the density at x
 	 */
 	double pdf_pareto(double x, double alpha, double xm);
 
 	/**
-	 *
-	 * @param x
-	 * @param alpha
-	 * @param xm
-	 * @return
+	 * @brief Pareto CDF, 1 - (xm/x)^alpha; zero for x < xm
+	 * @param x the value
+	 * @param alpha shape
+	 * @param xm scale (minimum value)
+	 * @return F(x)
 	 */
 	double cdf_pareto(double x, double alpha, double xm);
 
 	/**
-	 *
-	 * @param x
-	 * @param gamma
-	 * @param x0
-	 * @return
+	 * @brief Cauchy density
+	 * @param x the value
+	 * @param gamma scale
+	 * @param x0 location
+	 * @return the density at x
 	 */
 	double pdf_cauchy(double x, double gamma, double x0);
 
 	/**
-	 *
-	 * @param x
-	 * @param gamma
-	 * @param x0
-	 * @return
+	 * @brief Cauchy CDF, atan((x - x0)/gamma)/pi + 1/2
+	 * @param x the value
+	 * @param gamma scale
+	 * @param x0 location
+	 * @return F(x)
 	 */
 	double cdf_cauchy(double x, double gamma, double x0);
 
 	/**
-	 *
-	 * @param x
-	 * @param mu
-	 * @param sigma
-	 * @return
+	 * @brief Normal density
+	 * @param x the value
+	 * @param mu mean
+	 * @param sigma standard deviation
+	 * @return the density at x
 	 */
 	double pdf_normal(double x, double mu, double sigma);
 
 	/**
-	 *
-	 * @param x
-	 * @param mu
-	 * @param sigma
-	 * @return
+	 * @brief Normal CDF, (1 + erf((x - mu)/(sigma sqrt(2))))/2
+	 * @param x the value
+	 * @param mu mean
+	 * @param sigma standard deviation
+	 * @return F(x)
 	 */
 	double cdf_normal(double x, double mu, double sigma);
 
 	/**
-	 *
-	 * @param x
-	 * @param x_min
-	 * @param x_max
-	 * @return
+	 * @brief Uniform CDF on [x_min, x_max]
+	 * @param x the value
+	 * @param x_min lower bound
+	 * @param x_max upper bound
+	 * @return F(x), clamped to [0, 1]
 	 */
 	double cdf_uniform(double x, double x_min, double x_max);
 
@@ -909,30 +928,44 @@ private:
 			0.061286, 0.019094, 0.083081, 0.000315, 1.3e-05, 0.171753, 0.072075,
 			0.152366, 0.031976, 0.46934, 0.197771, 0.036378 };
 
+	// unit test of empiricalCdf()
 	bool test_empiricalCdf();
+	// unit test of linearRegression()
 	bool test_linearRegression();
+	// unit test of informationCriterion()
 	bool test_informationCriterion();
+	// unit test of pdf_weibull()
 	bool test_pdf_weibull();
+	// unit test of cdf_weibull()
 	bool test_cdf_weibull();
+	// unit test of pdf_exponential()
 	bool test_pdf_exponential();
+	// unit test of cdf_exponential()
 	bool test_cdf_exponential();
+	// unit test of pdf_pareto()
 	bool test_pdf_pareto();
+	// unit test of cdf_pareto()
 	bool test_cdf_pareto();
+	// unit test of pdf_cauchy()
 	bool test_pdf_cauchy();
+	// unit test of cdf_cauchy()
 	bool test_cdf_cauchy();
+	// unit test of fitModelsInterArrival()
 	bool test_fitModelsInterArrival();
+	// unit test of the lognormal, gamma and weighted fits
 	bool test_newFittings();
 
 	// expected parameters of a fit, in a unit test
 	struct ExpectedFit
 	{
-		// label of the model
+		/// label of the model
 		const char* name;
-		// expected param1
+		/// expected param1
 		double p1;
-		// expected param2
+		/// expected param2
 		double p2;
 	};
+	// unit test of the model selection
 	bool test_modelSelection();
 };
 

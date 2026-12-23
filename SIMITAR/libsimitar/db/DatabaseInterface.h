@@ -46,6 +46,11 @@ namespace simitar
 namespace db
 {
 
+/**
+ * @brief Read-only interface to an SQLite trace database (tables
+ * ExperimentList and TraceCapture). The constructor opens the test database
+ * of the SIMITAR workspace (SimitarWorkspace::test_database()).
+ */
 class DatabaseInterface
 {
 public:
@@ -70,49 +75,89 @@ public:
 	int getNumberOfFlows(string experimentName, long int* nflows);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the value of the column for the flow, as long int, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value receives the value
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			long int* value);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the value of the column for the flow, as double, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value receives the value
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			double* value);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the value of the column for the flow, as string, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param str receives the value
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			string* str);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the values of the column, one per row of the flow, appended to value_list as long int, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value_list receives the values
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			list<long int>& value_list);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the values of the column, one per row of the flow, appended to value_list as int, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value_list receives the values
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			list<int>& value_list);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the values of the column, one per row of the flow, appended to value_list as unsigned int, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value_list receives the values
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			list<unsigned int>& value_list);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the values of the column, one per row of the flow, appended to value_list as double, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value_list receives the values
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			list<double>& value_list);
 
 	/**
-	 * Retrieve a
+	 * Retrieve the values of the column, one per row of the flow, appended to value_list as string, from the capture table of an experiment.
+	 * @param experimentName name of the experiment (trace)
+	 * @param flowID identifier of the flow in the experiment
+	 * @param label name of the column
+	 * @param value_list receives the values
+	 * @return 0 on success, 1 if the query could not be prepared
 	 */
 	int getFlowData(string experimentName, int flowID, string label,
 			list<string>& value_list);

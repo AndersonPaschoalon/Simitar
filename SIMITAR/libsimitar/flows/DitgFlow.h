@@ -20,36 +20,45 @@ using statistics::stochastic_functions;
 using statistics::StochasticModelFit;
 
 /**
+ * @brief Engine that runs the D-ITG sender (ITGSend) once per ON period.
  *
+ * The inter-departure times are drawn by ITGSend from the best model of the
+ * flow that D-ITG supports (else a constant rate), and the payload is the
+ * mean frame size of the period less the headers. Use descriptors in
+ * milliseconds (.ms).
  */
 class DitgFlow: public DummyFlow
 {
 public:
 
 	/**
-	 *
+	 * Build the engine, with the time scale of the descriptor in milliseconds.
 	 */
 	DitgFlow();
 
 	/**
-	 *
+	 * Destructor. It does nothing.
 	 */
 	virtual ~DitgFlow();
 
 	/**
-	 *
-	 * @param netInterface
-	 * @return
+	 * Server mode: run the D-ITG receiver (ITGRecv), and start it again each
+	 * time it exits.
+	 * @param netInterface network interface (unused).
+	 * @return it does not return.
 	 */
 	int server(const std::string& netInterface);
 
 	/**
-	 *
-	 * @param flowId
-	 * @param onTime
-	 * @param npackets
-	 * @param nbytes
-	 * @param netInterface
+	 * Run ITGSend for one ON period, and wait for it to finish. Nothing is
+	 * sent if npackets is 0. ITGSend sends npackets packets, within the
+	 * duration of the period extended by the window extension limit k.
+	 * @param flowId identifier of the flow, used in the log.
+	 * @param onTime duration of the ON period, in the time unit of the
+	 * descriptor (seconds for .sec, milliseconds for .ms).
+	 * @param npackets number of packets of the ON period.
+	 * @param nbytes number of bytes of the ON period, counting whole frames.
+	 * @param netInterface network interface of the generator.
 	 */
 	void flowGenerate(const counter& flowId, const time_sec& onTime,
 			const uint& npackets, const uint& nbytes,

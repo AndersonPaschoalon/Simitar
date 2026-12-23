@@ -97,12 +97,16 @@ typedef long int kbytes;
 typedef unsigned int counter;
 
 /**
- *
+ * Default file cut time: inter-packet times smaller than this value (in
+ * seconds) belong to the same file (burst). Currently not referenced by
+ * the library.
  */
 const time_sec DEFAULT_FILE_CUT_TIME = 0.1;
 
 /**
- *
+ * Default session cut time, in seconds: an inter-packet time larger than
+ * this value ends an ON period (session) and starts an OFF period. The
+ * DataProcessor uses the same value (30 s) as its default.
  */
 const time_sec DEFAULT_SESSION_CUT_TIME = 30;
 
@@ -113,9 +117,15 @@ const time_sec DEFAULT_SESSION_CUT_TIME = 30;
  */
 const int PACKET_SIZE_MODE_CUT_VALUE = 500;
 
+/**
+ * Largest transport-layer port number.
+ */
 const port_number MAX_TRANSPORT_PORT_NUMBER = 65535;
 
 //const unsigned int MAX_TCP_PACKET_SIZE = 1518;
+/**
+ * Largest payload, in bytes, of a TCP packet sent by the libtins engine.
+ */
 const unsigned int MAX_TCP_PACKET_SIZE = 1000;
 
 

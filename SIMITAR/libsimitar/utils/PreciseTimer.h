@@ -18,12 +18,22 @@ namespace simitar
 namespace utils
 {
 
+/**
+ * @brief Static helpers to wait until a time point, or for a duration, with
+ * sub-millisecond precision using the monotonic (steady) clock.
+ */
 class PreciseTimer
 {
 public:
+	/// Monotonic clock used for all waits.
 	typedef std::chrono::steady_clock clock;
+	/// Time point of the monotonic clock.
 	typedef clock::time_point time_point;
 
+	/**
+	 * @brief Returns the current time of the monotonic clock.
+	 * @return Current time point.
+	 */
 	static time_point now();
 
 	/**
@@ -37,6 +47,8 @@ public:
 	/**
 	 * Block for the given number of seconds (non-positive values return
 	 * immediately).
+	 * @param seconds time to wait, in seconds.
+	 * @param spin length of the final busy-waiting stretch.
 	 */
 	static void waitFor(double seconds,
 			std::chrono::microseconds spin = DEFAULT_SPIN);
@@ -44,11 +56,15 @@ public:
 	/**
 	 * Convert seconds (double) to the clock's duration. NaN becomes zero and
 	 * the value is clamped to +/- 1e9 seconds.
+	 * @param seconds time in seconds.
+	 * @return equivalent duration of the clock.
 	 */
 	static clock::duration toDuration(double seconds);
 
 	/**
 	 * Convert a duration to seconds (double).
+	 * @param d duration to convert.
+	 * @return duration in seconds.
 	 */
 	static double toSeconds(clock::duration d);
 

@@ -15,37 +15,52 @@ namespace simitar
 namespace flows
 {
 
+/**
+ * @brief Quantity that ends a transmission of Iperf. Not used by the code.
+ */
 typedef enum
 {
 	bits, on_time, packets
 } enum_transmission_type;
 
+/**
+ * @brief Engine that runs the Iperf (version 2) client once per ON period.
+ *
+ * TCP flows are sent at the bit rate of the period; UDP flows at its packet
+ * rate, with datagrams of its mean size. Use descriptors in seconds (.sec).
+ */
 class IperfFlow: public DummyFlow
 {
 public:
 	/**
-	 *
+	 * Build the engine, with the time scale of the descriptor in seconds.
 	 */
 	IperfFlow();
 
 	/**
-	 *
+	 * Destructor. It does nothing.
 	 */
 	virtual ~IperfFlow();
 
 	/**
-	 *
-	 * @return
+	 * Server mode: run an Iperf TCP server and an Iperf UDP server, each in
+	 * its own thread, and wait for them.
+	 * @param netInterface network interface (unused).
+	 * @return 0, when both servers have exited.
 	 */
 	int server(const std::string& netInterface);
 
 	/**
-	 *
-	 * @param flowId
-	 * @param onTime
-	 * @param npackets
-	 * @param nbytes
-	 * @param netInterface
+	 * Run the Iperf client for one ON period, and wait for it to finish.
+	 * Nothing is sent if npackets is 0. The period ends at its duration, or,
+	 * with a window extension limit k other than 1, after its bytes (stopped
+	 * by timeout(1) at k times its duration when k is finite).
+	 * @param flowId identifier of the flow, used in the log.
+	 * @param onTime duration of the ON period, in seconds (the descriptor
+	 * must be in seconds, .sec).
+	 * @param npackets number of packets of the ON period.
+	 * @param nbytes number of bytes of the ON period, counting whole frames.
+	 * @param netInterface network interface of the generator.
 	 */
 	void flowGenerate(const counter& flowId, const time_sec& onTime,
 			const uint& npackets, const uint& nbytes,

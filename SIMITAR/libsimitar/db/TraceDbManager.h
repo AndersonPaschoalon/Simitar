@@ -43,6 +43,13 @@ SELECT 	protocolNetwork FROM Flows INNER JOIN Traces ON Traces.traceID=Flows.tra
 
  */
 
+/**
+ * @brief Read-only access to the traces stored in the SIMITAR SQLite
+ * database (tables Traces, Flows and Packets).
+ *
+ * Each query selects the rows of one trace by its name and, for flow and
+ * packet data, of one flow by its flowID.
+ */
 class TraceDbManager
 {
 public:
@@ -59,116 +66,123 @@ public:
 	virtual ~TraceDbManager();
 
 	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
+	 * @brief Number of flows of a trace, computed as MAX(Flows.flowID) + 1.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @return the number of flows of the trace.
 	 */
 	uint getNumberOfFlows(std::string traceName);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param data
-	 * @return
+	 * @brief Read one column of the Flows table for one flow of a trace, as text.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Flows table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	std::string getFlowData(std::string traceName, int flowID,
 			std::string field, std::string& data);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param data
-	 * @return
+	 * @brief Read one column of the Flows table for one flow of a trace, as an int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Flows table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	int getFlowData(std::string traceName, int flowID,
 			std::string field, int& data);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param data
-	 * @return
+	 * @brief Read one column of the Flows table for one flow of a trace, as an unsigned int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Flows table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	uint getFlowData(std::string traceName, int flowID,
 			std::string field, uint& data);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param dataList
-	 * @return
+	 * @brief Read one column of the Packets table for every packet of one
+	 * flow of a trace, converted to int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Packets table to read.
+	 * @param dataList list where the values are appended, one per packet,
+	 * in the order returned by the database.
+	 * @return DATABASE_SQLITE3_SUCCSESS.
 	 */
 	int getFlowPktData(std::string traceName, int flowID,
 			std::string field, std::list<int>& dataList);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param dataList
-	 * @return
+	 * @brief Read one column of the Packets table for every packet of one
+	 * flow of a trace, converted to unsigned int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Packets table to read.
+	 * @param dataList list where the values are appended, one per packet,
+	 * in the order returned by the database.
+	 * @return DATABASE_SQLITE3_SUCCSESS.
 	 */
 	int getFlowPktData(std::string traceName, int flowID,
 			std::string field, std::list<uint>& dataList);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param dataList
-	 * @return
+	 * @brief Read one column of the Packets table for every packet of one
+	 * flow of a trace, converted to double.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Packets table to read.
+	 * @param dataList list where the values are appended, one per packet,
+	 * in the order returned by the database.
+	 * @return DATABASE_SQLITE3_SUCCSESS.
 	 */
 	int getFlowPktData(std::string traceName, int flowID,
 			std::string field, std::list<double>& dataList);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param flowID
-	 * @param field
-	 * @param dataList
-	 * @return
+	 * @brief Read one column of the Packets table for every packet of one
+	 * flow of a trace, as text.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param flowID identifier of the flow inside the trace (Flows.flowID).
+	 * @param field name of the column of the Packets table to read.
+	 * @param dataList list where the values are appended, one per packet,
+	 * in the order returned by the database.
+	 * @return DATABASE_SQLITE3_SUCCSESS.
 	 */
 	int getFlowPktData(std::string traceName, int flowID,
 			std::string field, std::list<std::string>& dataList);
 private:
 
 	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
+	 * Read one column of the Traces table for a trace, as text.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param field name of the column of the Traces table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	std::string getTraceData(std::string traceName, std::string field,
 			std::string& data);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
+	 * Read one column of the Traces table for a trace, as an int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param field name of the column of the Traces table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	int getTraceData(std::string traceName, std::string field, int& data);
 
 	/**
-	 *
-	 * @param traceName
-	 * @param field
-	 * @param data
-	 * @return
+	 * Read one column of the Traces table for a trace, as an unsigned int.
+	 * @param traceName name of the trace (Traces.traceName).
+	 * @param field name of the column of the Traces table to read.
+	 * @param data receives the value read.
+	 * @return the value read (same as data).
 	 */
 	uint getTraceData(std::string traceName, std::string field, uint& data);
 
@@ -180,6 +194,7 @@ private:
 	std::string packetTable = "Packets";
 
 	// private methods
+	// Exit with ERROR_GENERAL_IO_ERROR if the trace is not in the Traces table.
 	int check_if_trace_exists_or_not_empty(std::string traceName);
 
 };

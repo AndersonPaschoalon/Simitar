@@ -37,60 +37,62 @@ namespace utils
 #define _TESTS_FLAG 1
 
 /**
- *
- * @param command
- * @param type
- * @param pid
- * @return
+ * @brief Runs a shell command in a child process (via /bin/sh -c) connected
+ * to the caller by a pipe, like popen(), and also returns the child PID.
+ * @param command Shell command to run.
+ * @param type "r" to read the command's standard output; any other value
+ *             to write to its standard input.
+ * @param pid Output: PID of the child process.
+ * @return Stream connected to the pipe.
  */
 FILE * popen2(string command, string type, int & pid);
 
 
 /**
- *
- * @param fp
- * @param pid
- * @return
+ * @brief Closes a stream opened by popen2() and waits for the child process.
+ * @param fp Stream returned by popen2().
+ * @param pid PID of the child process returned by popen2().
+ * @return Exit status of the child as reported by waitpid(), or -1 on error.
  */
 int pclose2(FILE * fp, pid_t pid);
 
 /**
- * @brief
+ * @brief Converts a vector of doubles into a comma-separated C string (8 decimal places).
  *
- * @param theVec
- * @param str
+ * @param theVec Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void vector2str(std::vector<double> theVec, char* str);
 
 /**
- * @brief
+ * @brief Converts a vector of int into a comma-separated C string.
  *
- * @param theVec
- * @param str
+ * @param theVec Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void vector2str(std::vector<int> theVec, char* str);
 
 /**
- * @brief
+ * @brief Converts a vector of long int into a comma-separated C string.
  *
- * @param theVec
- * @param str
+ * @param theVec Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void vector2str(std::vector<long int> theVec, char* str);
 
 /**
- * @brief
+ * @brief Converts a vector of uint into a comma-separated C string.
  *
- * @param theVec
- * @param str
+ * @param theVec Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void vector2str(std::vector<uint> theVec, char* str);
 
 /**
- * @brief
+ * @brief Converts a vector of unsigned long int into a comma-separated C string.
  *
- * @param theVec
- * @param str
+ * @param theVec Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void vector2str(std::vector<unsigned long int> theVec, char* str);
 
@@ -106,49 +108,49 @@ void vector2str(std::vector<unsigned long int> theVec, char* str);
 void string2charvet(const std::string s, char* vetc);
 
 /**
- * @brief
+ * @brief Converts a list of doubles into a comma-separated C string (8 decimal places).
  *
- * @param theList
- * @param str
+ * @param theList Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void list2str(std::list<double> theList, char* str);
 
 /**
- * @brief
+ * @brief Converts a list of int into a comma-separated C string.
  *
- * @param theList
- * @param str
+ * @param theList Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void list2str(std::list<int> theList, char* str);
 
 /**
- * @brief
+ * @brief Converts a list of long int into a comma-separated C string.
  *
- * @param theList
- * @param str
+ * @param theList Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void list2str(std::list<long int> theList, char* str);
 
 /**
- * @brief
+ * @brief Converts a list of uint into a comma-separated C string.
  *
- * @param theList
- * @param str
+ * @param theList Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void list2str(std::list<uint> theList, char* str);
 
 /**
- *
- * @param theList
- * @param str
+ * @brief Converts a list of unsigned long int into a comma-separated C string.
+ * @param theList Values to convert.
+ * @param str Output C string; it must be large enough for the result.
  */
 void list2str(std::list<unsigned long int> theList, char* str);
 
 /**
- * @brief
+ * @brief Converts a list into a comma-separated string. Declared only: no definition exists in the library.
  *
- * @param theList
- * @param str
+ * @param theList Values to convert.
+ * @param str Output string.
  */
 template<typename T>
 void list2str(std::list<T> theList, std::string str);
@@ -162,10 +164,10 @@ void list2str(std::list<T> theList, std::string str);
 void charvet2type(const char* vetc, int& v);
 
 /**
- * @brief
+ * @brief Convert an integer written in a C string format to uint type.
  *
- * @param vetc
- * @param v
+ * @param vetc C string integer
+ * @param v uint integer output
  */
 void charvet2type(const char* vetc, uint& v);
 
@@ -233,23 +235,43 @@ void charvet2type(const char* vetc, std::list<long int>& theList);
  */
 void charvet2type(const char* vetc, std::list<uint>& theList);
 
+/**
+ * @brief Converts a list of integers in CSV format to a std::vector<long int>.
+ * @param vetc C string of integers separated by ',', ';' or ' '.
+ * @param theVector Vector to which the values are appended.
+ */
 void charvet2type(const char* vetc, std::vector<long int>& theVector);
 //void charvet2type(const char* vetc, std::vector<unsigned long int>& theVector);
+/**
+ * @brief Converts a list of integers in CSV format to a std::vector<int>.
+ * @param vetc C string of integers separated by ',', ';' or ' '.
+ * @param theVector Vector to which the values are appended.
+ */
 void charvet2type(const char* vetc, std::vector<int>& theVector);
+/**
+ * @brief Converts a list of integers in CSV format to a std::vector<uint>.
+ * @param vetc C string of integers separated by ',', ';' or ' '.
+ * @param theVector Vector to which the values are appended.
+ */
 void charvet2type(const char* vetc, std::vector<uint>& theVector);
 //void charvet2type(const char* vetc, std::vector<uint>& theVector);
+/**
+ * @brief Converts a list of floats in CSV format to a std::vector<double>.
+ * @param vetc C string of numbers separated by ',', ';' or ' '.
+ * @param theVector Vector to which the values are appended.
+ */
 void charvet2type(const char* vetc, std::vector<double>& theVector);
 
 /**
  * @brief Pint a list of any type in the standard output.
- * @param theList
+ * @param theList List to print; the current implementation only compiles for std::list<int>.
  */
 template<typename T>
 void printList(std::list<T>& theList);
 
 /**
- *
- * @param theList
+ * @brief Prints a list of doubles to standard output, with 10 significant digits.
+ * @param theList List to print.
  */
 void printList(std::list<double>& theList);
 
@@ -266,7 +288,7 @@ bool delimiter(char c);
  * second argument.
  * @param c 	char to be tested
  * @param d 	true if it is a delimiter
- * @return
+ * @return True if c equals d.
  */
 bool delimiter(char c, const char& d);
 
@@ -278,9 +300,10 @@ bool delimiter(char c, const char& d);
 //template<typename T> void cumulativeDistribution(std::list<T>& dataSample,
 //		std::list<T>* cumulativeDat);
 /**
- *
- * @param dataSample
- * @param cumulativeDat
+ * @brief Computes the cumulative sum of a dataset: the i-th output element
+ * is the sum of the first i+1 input elements.
+ * @param dataSample Input values.
+ * @param cumulativeDat Output list; the cumulative values are appended to it.
  */
 void cumulativeDistribution(std::list<double>& dataSample,
 		std::list<double>* cumulativeDat);
@@ -295,14 +318,28 @@ bool isFileEmpty(std::ifstream& pFile);
 
 /**
  * @brief  Split a C string into tokens
- * @param a_str
- * @param a_delim
- * @return
+ * @param a_str String to split; it is modified (strtok).
+ * @param a_delim Delimiter character.
+ * @return Null-terminated array of newly allocated tokens (malloc/strdup);
+ *         the caller must free each token and the array.
  */
 char** str_split(char* a_str, const char a_delim);
 
+/**
+ * @brief Multiplies every element of a list by a scalar, in place.
+ * @param theList List to scale.
+ * @param scalar Multiplication factor.
+ */
 void scalar_product(std::list<double>& theList, double scalar);
 
+/**
+ * @brief Compares two doubles with an absolute tolerance. Declared only: the
+ * library defines a function named isEqual, not isEquals.
+ * @param a First value.
+ * @param b Second value.
+ * @param epsilon Absolute tolerance.
+ * @return True if |a - b| < epsilon.
+ */
 bool isEquals(double a, double b, double epsilon = 0.001);
 
 //void printList(std::list<double>& theList, uint precision = 10);

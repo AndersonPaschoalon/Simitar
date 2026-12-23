@@ -24,7 +24,8 @@ namespace flows
 {
 
 /**
- *
+ * @brief Creates the flows of the generator for an engine chosen by name
+ * (dummy, iperf, ditg, tins), and tells which engines were built.
  */
 class NetworkFlowFactory
 {
@@ -55,7 +56,13 @@ public:
 	 */
 	static std::string support_tools();
 
+	/**
+	 * Constructor. It does nothing: the methods of the factory are static.
+	 */
 	NetworkFlowFactory();
+	/**
+	 * Destructor. It does nothing.
+	 */
 	virtual ~NetworkFlowFactory();
 
 	/**

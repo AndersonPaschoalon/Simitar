@@ -54,12 +54,20 @@ namespace core
 
 //namespaces
 
+/**
+ * @brief Network trace described by a Compact Trace Descriptor.
+ *
+ * Holds the trace information (name, capture date, commentaries) and the
+ * list of its network flows. It reads and writes the Compact Trace
+ * Descriptor XML file and runs the generation of all flows, one thread per
+ * flow.
+ */
 class NetworkTrace
 {
 public:
 
 	/**
-	 *
+	 * Default constructor. Creates an empty trace, with no flows.
 	 */
 	NetworkTrace();
 
@@ -88,8 +96,11 @@ public:
 	int pushback_Netflow(NetworkFlow* netFlow);
 
 	/**
+	 * Writes the trace and all its flows to a Compact Trace Descriptor XML
+	 * file.
 	 *
-	 *
+	 * @param fileName name of the output file
+	 * @return 0 on success
 	 */
 	int writeToFile(const string& fileName) const;
 
@@ -104,24 +115,27 @@ public:
 	//##########################################################################
 
 	/**
-	 *
+	 * @param infoCaptureDate capture date of the trace
 	 */
 	void setInfoCaptureDate(const string& infoCaptureDate);
 
 	/**
-	 *
+	 * @param infoCommentaries commentaries about the trace
 	 */
 	void setInfoCommentaries(const string& infoCommentaries);
 
 	/**
-	 *
+	 * @param infoTracename name of the trace
 	 */
 	void setInfoTracename(const std::string& infoTracename);
 
 	/**
+	 * Generates the traffic of the trace: starts one thread per flow
+	 * (NetworkFlow::flowThread()) and waits for all of them to finish.
 	 *
-	 * @param networkInterface
-	 * @return
+	 * @param networkInterface name of the network interface used to send the
+	 * traffic
+	 * @return 0 when all flows have finished
 	 */
 	int exec(const std::string&  networkInterface);
 
@@ -141,8 +155,11 @@ public:
 			double maxExtension = DEFAULT_MAX_WINDOW_EXTENSION);
 
 	/**
+	 * Runs the server side of the traffic generation engine, through the
+	 * server() method of the first flow.
 	 *
-	 * @param networkInterface
+	 * @param networkInterface name of the network interface used by the
+	 * server
 	 */
 	void server(const std::string&  networkInterface);
 
@@ -201,32 +218,32 @@ private:
 	const string toString() const;
 
 	/**
-	 *
+	 * Returns the capture date of the trace.
 	 */
 	const string& getInfoCaptureDate() const;
 
 	/**
-	 *
+	 * Returns the capture interface of the trace (declared, not implemented).
 	 */
 	const string& getInfoCaptureInterface() const;
 
 	/**
-	 *
+	 * Sets the capture interface of the trace (declared, not implemented).
 	 */
 	void setInfoCaptureInterface(const string& infoCaptureInterface);
 
 	/**
-	 *
+	 * Returns the commentaries about the trace.
 	 */
 	const string& getInfoCommentaries() const;
 
 	/**
-	 *
+	 * Returns the name of the trace.
 	 */
 	const string& getInfoTracename() const;
 
 	/**
-	 *
+	 * Returns the number of flows of the trace.
 	 */
 	long int getNumberOfFlows() const;
 
@@ -306,16 +323,22 @@ private:
 	static const char * PROP_TINYFLOW_AVERAGE_PACKET_SIZE_MODE1;
 	static const char * PROP_TINYFLOW_AVERAGE_PACKET_SIZE_MODE2;
 
+	// Reads a destination IP and MAC address from a file (declared, not implemented).
 	int getDstIpMac(uint& counter, const char* filename, char* ipAddr,
 			char* MacAddr);
+	// Gets the name and IPv4 address of the first non-loopback interface.
 	inline int getLocalIfIp(char* interface, char* ipaddr);
+	// Gets the IPv4 address of the given interface.
 	inline int getLocalIp(const char* interface, char* ipaddr);
 
 	// tests
 
 	bool test_readWrite2XML();
+	// Test: the session vectors of each flow have consistent sizes.
 	bool test_OnOffSizes();
+	// Test: sets IP and MAC addresses from a file and writes the trace.
 	bool test_setFileIpMac();
+	// Test: reads the local interface and IP address.
 	bool test_getLocalIp();
 };
 

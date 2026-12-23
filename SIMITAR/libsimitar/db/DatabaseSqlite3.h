@@ -231,85 +231,85 @@ public:
 private:
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table, as text.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get(std::string table, std::string thecolumn,
 			std::list<std::string>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table filtered by a WHERE clause, as text.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param where_constraint SQL condition placed after WHERE (without the keyword).
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get_where(std::string table, std::string thecolumn,
 			std::string where_constraint, std::list<std::string>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table, as text and converted to double.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get(std::string table, std::string thecolumn,
 			std::list<double>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table filtered by a WHERE clause, as text and converted to double.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param where_constraint SQL condition placed after WHERE (without the keyword).
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get_where(std::string table, std::string thecolumn,
 			std::string where_constraint, std::list<double>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table, as text and converted to int.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get(std::string table, std::string thecolumn,
 			std::list<int>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table filtered by a WHERE clause, as text and converted to int.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param where_constraint SQL condition placed after WHERE (without the keyword).
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get_where(std::string table, std::string thecolumn,
 			std::string where_constraint, std::list<int>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table, as text and converted to uint.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get(std::string table, std::string thecolumn,
 			std::list<uint>& out_values);
 
 	/**
-	 *
-	 * @param table
-	 * @param thecolumn
-	 * @param where_constraint
-	 * @param out_values
-	 * @return
+	 * Read every value of a column of a table filtered by a WHERE clause, as text and converted to uint.
+	 * @param table name of the table.
+	 * @param thecolumn name of the column to read.
+	 * @param where_constraint SQL condition placed after WHERE (without the keyword).
+	 * @param out_values list where the values are appended, one per row.
+	 * @return DATABASE_SQLITE3_SUCCSESS; on a query error the process exits.
 	 */
 	int get_where(std::string table, std::string thecolumn,
 			std::string where_constraint, std::list<uint>& out_values);
@@ -365,33 +365,41 @@ private:
 			std::list<double>& outlist);
 
 	/**
-	 *
+	 * Print the SQLite error for a database that cannot be opened, close it and exit with DATABASE_SQLITE3_CANT_OPEN.
 	 */
 	void error_cant_open();
 
 	/**
-	 *
+	 * Print the SQLite error and the failed query, close the database and exit
+	 * with DATABASE_SQLITE3_FAILED_FETCH_DATA.
+	 * @param sql_query the query that failed.
 	 */
 	void error_failed_to_fetch(std::string sql_query);
 
 	/**
-	 *
+	 * Print a table-not-found error, close the database and exit with DATABASE_SQLITE3_TABLE_NOT_FOUND.
 	 */
 	void error_table_not_found();
 
 	/**
-	 *
+	 * Print a column-not-found error, close the database and exit with DATABASE_SQLITE3_COLUMN_NOT_FOUND.
 	 */
 	void error_column_not_found();
 
 	/**
-	 *
+	 * Print a warning that a query returned no rows. It does not exit.
+	 * @param query the query that returned no rows.
 	 */
 	void error_data_list_empty(std::string query);
 
 };
 
 // Used for debug purposes
+/**
+ * @brief Print a list to standard output as "[a, b, c, ]". Used for debugging.
+ * @tparam T element type; it must support operator<< on std::ostream.
+ * @param theList the list to print.
+ */
 template<typename T>
 void printList(std::list<T>& theList)
 {

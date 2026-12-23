@@ -30,7 +30,8 @@ namespace statistics
 using utils::RegressionTests;
 
 /**
- *
+ * @brief Information criterion used to rank the fitted models (the lower,
+ * the better).
  */
 typedef enum information_criterion_enum
 {
@@ -38,7 +39,9 @@ typedef enum information_criterion_enum
 } information_criterion;
 
 /**
- *
+ * @brief A fitted stochastic model: its identifier (stochastic_functions),
+ * its two parameters (p1, p2, as defined by its DistributionFamily) and its
+ * AIC and BIC. Models compare by the selected information criterion.
  */
 class StochasticModelFit
 {
@@ -107,26 +110,67 @@ public:
 	StochasticModelFit(stochastic_functions sf, double param1, double param2,
 			double aic, double bic);
 
+	/**
+	 * @brief Creates a stochastic model from its label (see set()).
+	 *
+	 * @param modelStr label of the model, as written in the Compact Trace
+	 * Descriptor (e.g. "weibull"); NO_MODEL if unknown
+	 * @param param1 first parameter
+	 * @param param2 second parameter (zero if unused)
+	 * @param aic Akaike information criterion
+	 * @param bic Bayesian information criterion
+	 */
 	StochasticModelFit(char* modelStr, double param1, double param2, double aic,
 			double bic);
 
+	/**
+	 * @brief Creates a stochastic model from its label (see set()).
+	 *
+	 * @param modelStr label of the model, as written in the Compact Trace
+	 * Descriptor (e.g. "weibull"); NO_MODEL if unknown
+	 * @param param1 first parameter
+	 * @param param2 second parameter (zero if unused)
+	 * @param aic Akaike information criterion
+	 * @param bic Bayesian information criterion
+	 */
 	StochasticModelFit(const std::string& modelStr, double param1, double param2,
 			double aic, double bic);
 
 	/**
-	 *
-	 * @return
+	 * @brief Akaike information criterion of the fit.
+	 * @return the AIC (NaN for a default-constructed model)
 	 */
 	double aic() const;
+	/**
+	 * @brief Bayesian information criterion of the fit.
+	 * @return the BIC (NaN for a default-constructed model)
+	 */
 	double bic() const;
+	/**
+	 * @return the label of the model, as written in the Compact Trace
+	 * Descriptor (e.g. "weibull")
+	 */
 	std::string strModelName() const;
 
 	// <TESTED>
+	/**
+	 * @brief Copies the label of the model into a C string.
+	 * @param cStr output buffer, large enough for the label
+	 */
 	void strModelName(char* cStr) const;
+	/**
+	 * @return the identifier of the model
+	 */
 	stochastic_functions modelName() const;
 
+	/**
+	 * @return the first parameter (p1)
+	 */
 	double param1() const;
 
+	/**
+	 * @return the second parameter (p2; zero if unused)
+	 */
 	double param2() const;
 
 	/**
@@ -232,11 +276,11 @@ public:
 	 *	- Cauchy: \f$(\gamma, x_0) =  (scale, location) = (param1, param2)\f$
 	 *  Notice that on Cauchy distribution the first parameter is the scale!
 	 *
-	 * @param modelStr
-	 * @param param1
-	 * @param param2
-	 * @param aic
-	 * @param bic
+	 * @param modelStr label of the model (e.g. "weibull")
+	 * @param param1 first parameter
+	 * @param param2 second parameter (zero if unused)
+	 * @param aic Akaike information criterion
+	 * @param bic Bayesian information criterion
 	 * @return 	returns 0 in success, and -1 if the model's name string
 	 * 			(modelStr) has a invalid name. In this case, the parameters are
 	 * 			setted, and the model name is set to NO_MODEL.
@@ -288,11 +332,11 @@ public:
 	 *	- Cauchy: \f$(\gamma, x_0) =  (scale, location) = (param1, param2)\f$
 	 *  Notice that on Cauchy distribution the first parameter is the scale!
 	 *
-	 * @param modelStr
-	 * @param param1
-	 * @param param2
-	 * @param aic
-	 * @param bic
+	 * @param modelStr label of the model (e.g. "weibull")
+	 * @param param1 first parameter
+	 * @param param2 second parameter (zero if unused)
+	 * @param aic Akaike information criterion
+	 * @param bic Bayesian information criterion
 	 * @return 	returns 0 in success, and -1 if the model's name string
 	 * 			(modelStr) has a invalid name. In this case, the parameters are
 	 * 			setted, and the model name is set to NO_MODEL.
@@ -305,50 +349,63 @@ public:
 	 * between models. So, the stochastic models are ordered according this
 	 * value.
 	 *
-	 * @param infoCrit
+	 * @param infoCrit AIC or BIC (the default is AIC)
 	 */
 	void setInforCriterion(information_criterion infoCrit);
 
+	/**
+	 * @brief Compares by the selected information criterion of this model.
+	 * @param smf the other model
+	 * @return true if this criterion is lower (better) than the one of smf
+	 */
 	bool operator <(const StochasticModelFit& smf) const;
 
+	/**
+	 * @brief Compares by the selected information criterion of this model.
+	 * @param smf the other model
+	 * @return true if this criterion is greater (worse) than the one of smf
+	 */
 	bool operator >(const StochasticModelFit& smf) const;
 
 	/**
-	 * @brief
+	 * @brief Copy constructor.
 	 *
-	 * @param other
+	 * @param other the model to copy
 	 */
 	StochasticModelFit(const StochasticModelFit& other);
 
 	/**
-	 * @brief
+	 * @brief Copy assignment, including the selected information criterion.
 	 *
-	 * @param other
-	 * @return
+	 * @param other the model to copy
+	 * @return this model
 	 */
 	StochasticModelFit& operator=(const StochasticModelFit& other) noexcept;
 
 	/**
-	 * @brief
+	 * @brief Prints the label, the parameters, the AIC and the BIC to stdout.
 	 */
 	void print() const;
 
+	/**
+	 * @brief Runs the unit tests of the class.
+	 */
 	void unity_tests();
 
 private:
 
 	/**
-	 * @brief
+	 * @brief Draws one value from the model, seeded with the current time.
 	 *
-	 * @return
+	 * @return the drawn value; zero for models without values
 	 */
 	double getRandom();
 
 	/**
-	 * @brief
+	 * @brief Draws one value from the model with a new engine.
 	 *
-	 * @param seed
-	 * @return
+	 * @param seed seed of the std::mt19937_64 engine
+	 * @return the drawn value; zero for models without values
 	 */
 	double getRandom(unsigned seed);
 
@@ -381,8 +438,10 @@ private:
 	////////////////////////////////////////////////////////////////////////////
 	/// Unity tests
 	////////////////////////////////////////////////////////////////////////////
+	// unit test of set()
 	bool test_set();
 
+	// visual test of getRandom()
 	bool test_ramdom();
 };
 

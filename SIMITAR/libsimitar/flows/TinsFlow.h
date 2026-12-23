@@ -40,8 +40,14 @@ class TinsFlow: public DummyFlow
 {
 public:
 
+	/**
+	 * Build the engine. The sampler is seeded on the first ON period.
+	 */
 	TinsFlow();
 
+	/**
+	 * Destructor. It does nothing.
+	 */
 	virtual ~TinsFlow();
 
 	/**

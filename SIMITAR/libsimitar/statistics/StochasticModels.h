@@ -59,6 +59,9 @@ typedef enum stochastic_functions_enum
 class DistributionFamily
 {
 public:
+	/**
+	 * @brief Virtual destructor, for deletion through a base pointer.
+	 */
 	virtual ~DistributionFamily();
 
 	/**
@@ -90,6 +93,7 @@ public:
  */
 struct StochasticModelInfo
 {
+	/// identifier of the model
 	stochastic_functions id;
 	/// label written in the Compact Trace Descriptor
 	const char* label;

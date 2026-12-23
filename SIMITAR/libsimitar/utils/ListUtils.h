@@ -32,16 +32,17 @@ template<typename T> void quickSort(T* vet, int left, int right);
  * @brief
  * Evaluate the mode (the most frequent value) of a list list<T>
  *
- * @param theList
- * @return
+ * @param theList Pointer to the list; it is not modified.
+ * @return Most frequent value (the smallest one on ties), or 0 if the list is empty.
  */
 template<typename T> T mode(list<T>* theList);
 
 /**
  * @brief Converts a list<T> to a C vector.
  * Converts a list<T> to a C vector.
- * @param theList
- * @return
+ * @param theList Pointer to the list to copy.
+ * @return Newly allocated array (free it with delete_cvector()), or a null
+ *         pointer if the list is empty.
  */
 template<typename T> T* list_to_cvector(list<T>* theList);
 
@@ -56,10 +57,10 @@ template<typename T> void delete_cvector(T* c_vet);
  * Compare two C vectors of types T. If they are equal, returns "true". If
  * they are not, returns "false".
  *
- * @param vet1
- * @param vet2
- * @param size
- * @return
+ * @param vet1 First C vector.
+ * @param vet2 Second C vector.
+ * @param size Number of elements to compare.
+ * @return True if the first size elements are equal.
  */
 template<typename T> bool isEqual(const T* vet1, const T* vet2,
 		const int size);
@@ -73,6 +74,9 @@ template<typename T> bool isEqual(const T* vet1, const T* vet2,
 template<typename T> void vectorC_to_list(list<T>* theList, T* vet,
 		int size);
 
+/**
+ * @brief Definition of isEqual(); see the declaration above.
+ */
 template<typename T>
 inline bool isEqual(const T* vet1, const T* vet2,
 		const int size)
@@ -88,6 +92,9 @@ inline bool isEqual(const T* vet1, const T* vet2,
 	return (true);
 }
 
+/**
+ * @brief Definition of vectorC_to_list(); appends the elements of vet to theList.
+ */
 template<typename T>
 inline void vectorC_to_list(list<T>* theList,
 		T* vet, int size)
@@ -98,6 +105,9 @@ inline void vectorC_to_list(list<T>* theList,
 	}
 }
 
+/**
+ * @brief Definition of quickSort(); sorts vet[left..right] in place, in ascending order.
+ */
 template<typename T>
 inline void quickSort(T* vet, int left, int right)
 {
@@ -127,6 +137,10 @@ inline void quickSort(T* vet, int left, int right)
 		quickSort(vet, p + 1, right);
 }
 
+/**
+ * @brief Definition of mode(); copies the list to an array, sorts it and
+ * counts runs of equal values.
+ */
 template<typename T>
 inline T mode(list<T>* theList)
 {
@@ -181,6 +195,9 @@ inline T mode(list<T>* theList)
 	return (mode);
 }
 
+/**
+ * @brief Definition of list_to_cvector(); see the declaration above.
+ */
 template<typename T>
 inline T* list_to_cvector(list<T>* theList)
 {
@@ -205,6 +222,9 @@ inline T* list_to_cvector(list<T>* theList)
 	return (vet);
 }
 
+/**
+ * @brief Definition of delete_cvector(); releases the array with delete[].
+ */
 template<typename T>
 inline void delete_cvector(T* c_vet)
 {

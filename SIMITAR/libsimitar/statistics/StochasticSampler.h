@@ -19,6 +19,11 @@ namespace simitar
 namespace statistics
 {
 
+/**
+ * @brief Draws values from fitted stochastic models (StochasticModelFit)
+ * with its own seedable std::mt19937_64 engine, so that a traffic generation
+ * can be reproduced from its seed.
+ */
 class StochasticSampler
 {
 public:
