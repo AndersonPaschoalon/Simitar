@@ -28,6 +28,19 @@ typedef enum
 	milliseconds, seconds
 } time_scale;
 
+/**
+ * What ends an ON period of a flow whose generator draws from the models:
+ * - termination_timeout: the window (the captured ON time, extended by the
+ *   generator's own delays) ends it, even if fewer packets than captured
+ *   were sent;
+ * - termination_packet_count: the captured number of packets ends it; the
+ *   window is extended as long as needed to send them.
+ */
+typedef enum
+{
+	termination_timeout, termination_packet_count
+} flow_termination;
+
 
 /**
  * Constants

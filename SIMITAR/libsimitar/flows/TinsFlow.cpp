@@ -139,6 +139,8 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 	}
 
 	const double scale = timeScaleFactor();
+	const bool untilPacketCount =
+			(getTerminationCriterion() == termination_packet_count);
 	const StochasticModelFit idtModel = getInterDepertureTimeModel(0);
 	const long nMode1 = getNpacketsMode1();
 	const long nMode2 = getNpacketsMode2();
@@ -215,7 +217,12 @@ void TinsFlow::flowGenerate(const counter& flowId, const time_sec& onTime,
 			double idt = m_sampler.sample(idtModel) / scale;
 			if (idt > PreciseTimer::toSeconds(windowEnd - next))
 			{
-				break;
+				if (!untilPacketCount)
+				{
+					break; // timeout: the packets left are not sent
+				}
+				// packet-count: the window grows to hold the next packet
+				windowEnd = next + PreciseTimer::toDuration(idt);
 			}
 			next += PreciseTimer::toDuration(idt);
 		}

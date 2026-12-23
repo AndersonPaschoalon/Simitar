@@ -176,6 +176,12 @@ public:
 	 */
 	void setRandomSeed(std::uint64_t seed);
 
+	/**
+	 * Set what ends the ON periods of every flow (see flow_termination).
+	 * @param criterion termination_timeout or termination_packet_count
+	 */
+	void setTerminationCriterion(flow_termination criterion);
+
 
 	/**
 	 *

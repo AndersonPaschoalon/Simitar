@@ -111,6 +111,13 @@ public:
 	std::uint64_t getRandomSeed() const;
 	void setRandomSeed(std::uint64_t seed);
 
+	/**
+	 * What ends an ON period (see flow_termination); used by the generators
+	 * that draw from the stochastic models (e.g. TinsFlow).
+	 */
+	flow_termination getTerminationCriterion() const;
+	void setTerminationCriterion(flow_termination criterion);
+
 	protocol getLinkProtocol() const;
 	void setLinkProtocol(protocol linkProtocol);
 	void setMacAddr(const string& macSrc, const string& macDst);
@@ -283,6 +290,7 @@ private:
 	time_sec flow_duration;
 	time_sec flow_start_delay;
 	std::uint64_t flow_random_seed;
+	flow_termination flow_termination_criterion;
 	uint flow_ds_byte;
 	unsigned long int number_of_packets;
 	unsigned long int number_of_kbytes;

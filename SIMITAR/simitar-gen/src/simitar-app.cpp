@@ -92,8 +92,13 @@ int main(int argc, char** argv)
 		TCLAP::ValueArg<std::string> seed_arg("s", "seed",
 				"Seed of the pseudo-random engines that draw inter-departure times and packet sizes (libtins). The same Compact Trace Descriptor and seed reproduce a generation. Default: a random seed, printed in the log.",
 				false, "", "unsigned integer");
+		TCLAP::ValueArg<std::string> termination_arg("c",
+				"flow-termination-criteria",
+				"What ends each ON period of a flow (libtins). `timeout`: the captured ON time ends it, extended only by the generator's own delays; the packets whose drawn inter-departure times do not fit are not sent. `packet-count`: the captured number of packets ends it; the ON time is extended as long as needed to send them all. Default: timeout.",
+				false, "timeout", "timeout|packet-count");
 		cmd.add(eth_arg);
 		cmd.add(seed_arg);
+		cmd.add(termination_arg);
 
 		cmd.parse(argc, argv);
 
@@ -125,7 +130,20 @@ int main(int argc, char** argv)
 			exit(ERROR_INVALID_ASSIGNMENT);
 		}
 
+		std::string termination = termination_arg.getValue();
+		if (!cli_check_val(termination,
+		{ "timeout", "packet-count" }))
+		{
+			cli_error_messege(termination, "flow-termination-criteria",
+					"timeout, packet-count");
+			exit(ERROR_INVALID_ASSIGNMENT);
+		}
+
 		NetworkTrace traceCdt = NetworkTrace(input_xml, tool);
+		traceCdt.setTerminationCriterion(
+				(termination == "packet-count") ?
+						termination_packet_count : termination_timeout);
+		PLOG_INFO << "Flow termination criteria: " << termination;
 
 		std::uint64_t seed = 0;
 		if (seed_arg.getValue().empty())

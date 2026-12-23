@@ -27,6 +27,7 @@ NetworkFlow::NetworkFlow()
 	flow_duration = 0;
 	flow_start_delay = 0;
 	flow_random_seed = 0;
+	flow_termination_criterion = termination_timeout;
 	number_of_kbytes = 0;
 	number_of_packets = 0;
 
@@ -218,6 +219,16 @@ std::uint64_t NetworkFlow::getRandomSeed() const
 void NetworkFlow::setRandomSeed(std::uint64_t seed)
 {
 	flow_random_seed = seed;
+}
+
+flow_termination NetworkFlow::getTerminationCriterion() const
+{
+	return (flow_termination_criterion);
+}
+
+void NetworkFlow::setTerminationCriterion(flow_termination criterion)
+{
+	flow_termination_criterion = criterion;
 }
 
 double NetworkFlow::getFlowStartDelay() const

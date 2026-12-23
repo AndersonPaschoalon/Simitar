@@ -682,6 +682,14 @@ void NetworkTrace::setRandomSeed(std::uint64_t seed)
 	}
 }
 
+void NetworkTrace::setTerminationCriterion(flow_termination criterion)
+{
+	for (size_t i = 0; i < networkFlow.size(); i++)
+	{
+		networkFlow[i]->setTerminationCriterion(criterion);
+	}
+}
+
 int NetworkTrace::exec(const std::string& networkInterface)
 {
 	int size = this->getNumberOfFlows();
