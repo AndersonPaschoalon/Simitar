@@ -927,6 +927,19 @@ list<StochasticModelFit>* DataProcessor::fitModelsPsSize(
 				infoCriterion(1));
 		modelList->push_back(smf);
 
+		// sort by the same information criterion as the inter-packet times,
+		// so that position 0 is the best model (CONSTANT has an infinite
+		// criterion and goes last)
+		if (informationCriterionParam == "bic")
+		{
+			for (list<StochasticModelFit>::iterator it = modelList->begin();
+					it != modelList->end(); it++)
+			{
+				it->setInforCriterion(BIC);
+			}
+		}
+		modelList->sort();
+
 	}
 
 	return (modelList);
