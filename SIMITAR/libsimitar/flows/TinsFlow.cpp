@@ -54,8 +54,10 @@ PDU* TinsFlow::buildPdu()
 	const protocol net = this->getNetworkProtocol();
 	const protocol trans = this->getTransportProtocol();
 	const protocol app = this->getApplicationProtocol();
-	const std::string src = this->getNetworkSrcAddr();
-	const std::string dst = this->getNetworkDstAddr();
+	const std::string src = TinsFlow::validAddress(this->getNetworkSrcAddr(),
+			net == PROTOCOL__IPV6);
+	const std::string dst = TinsFlow::validAddress(this->getNetworkDstAddr(),
+			net == PROTOCOL__IPV6);
 	const uint16_t sport = static_cast<uint16_t>(this->getTransportSrcPort());
 	const uint16_t dport = static_cast<uint16_t>(this->getTransportDstPort());
 
@@ -112,6 +114,28 @@ PDU* TinsFlow::buildPdu()
 
 	append(new RawPDU(std::string()));
 	return (pkt);
+}
+
+std::string TinsFlow::validAddress(const std::string& address, bool ipv6)
+{
+	try
+	{
+		if (ipv6)
+		{
+			IPv6Address parsed(address);
+		}
+		else
+		{
+			IPv4Address parsed(address);
+		}
+		return (address);
+	}
+	catch (const Tins::invalid_address&)
+	{
+		PLOG_WARN << "invalid address `" << address
+				<< "` in the descriptor; using the unspecified address";
+		return (ipv6 ? "::" : "0.0.0.0");
+	}
 }
 
 unsigned int TinsFlow::drawFrameSize(bool mode1)

@@ -84,6 +84,10 @@ private:
 	 */
 	unsigned int drawFrameSize(bool mode1);
 
+	// the address, or the unspecified one (0.0.0.0 or ::) when libtins
+	// cannot parse it, as in descriptors of flows without addresses
+	static std::string validAddress(const std::string& address, bool ipv6);
+
 	statistics::StochasticSampler m_sampler;
 	bool m_samplerSeeded;
 };
