@@ -799,6 +799,11 @@ list<StochasticModelFit>* DataProcessor::fitModelsInterArrival(
 			counter++;
 		}
 
+		// The empirical CDF is computed on the sorted samples, so the samples
+		// must be sorted too: the linearized fits pair the i-th smallest
+		// sample with the i-th CDF value. The list comes in time order.
+		interArrival = sort(interArrival);
+
 		//Empirical CDF of interArrival
 		vec* interArrivalCdf = empiricalCdf(empiricalData);
 
