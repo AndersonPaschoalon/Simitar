@@ -242,6 +242,39 @@ com escala fixa em 2, e o ajuste dependeria da unidade de tempo.
   → 96,5% (`compromise` k = 2). Análise: 222 s.
 - Relatório técnico (3.3, 3.4, 4.3) e release notes atualizados.
 
+#### ✅🎬🧹 Estilo do código: headers/fontes, privados, this->, Doxygen
+
+Pedido do usuário (2026-12-23): estilo uniforme em todo o código C++.
+
+Feito em seis commits na `dev/v0.5`, cada um verificado com os mesmos 33 testes, os descritores de todos os traces
+idênticos byte a byte e 26000 sorteios idênticos:
+- `simitar::statistics` (modelos, famílias, `ModelFitter` extraído do `DataProcessor`, sampler); `utils/ListUtils.h`.
+- Toda classe com lógica separada em header e fonte; nenhuma classe só no `.cpp` (famílias de distribuição,
+  `NetworkFlowFactory::Engine`, `DitgFlow::DitgIdtOption` foram para headers).
+- Membros privados a menos que outra classe precise: 53 viraram privados (o compilador decidiu, em 3 rodadas).
+- `this->` em todo acesso a membro (738 inserções, via libclang).
+- Doxygen em todas as 455 declarações públicas, `//` nos 147 métodos privados (4 agentes, só comentários).
+
+Achados dos agentes na documentação, não corrigidos: `ModelFitter::logLikehood` devolve +inf para família
+desconhecida (deveria ser -inf); `StochasticModelFit::print` imprime param1 duas vezes; métodos declarados e nunca
+definidos em `NetworkTrace`, `RegressionTests` e `cfunctions.h`; fórmulas da Weibull e da normal sem o sinal no
+comentário de `StochasticModelFit.h`.
+
+#### ✅🎬🐛 Corrigir os engines Iperf e D-ITG
+
+Pedido do usuário (2026-12-23): revisar e corrigir os engines Iperf e D-ITG antes do PR.
+
+Argumentos do ITGSend 2.8.1 medidos com ITGDec (Tabela 3.3 do relatório): distribuições em ms; `-W` recebe escala
+antes da forma (contrário ao help); `-C` e `-E` em pacotes/s; `-s` semente em (0, 1).
+
+D-ITG: `-t` = período ON × k (era a duração do fluxo ×1000), `-z` pacotes do período, Weibull na ordem certa, `-C`
+como taxa, opções por família (gamma e exponencial novas), laço limitado (UB em fluxo de 1 pacote), `-c` = payload
+médio do período, semente vinda do `--seed`, servidor reinicia o `ITGRecv` quando ele aborta. arboc3: 17 → 26–28 de
+36 pacotes; http-chunked-gzip: 26/28 (timeout) e 28/28 (packet-count).
+
+Iperf: `--num` em bytes, sem `--bind`/`--ttl`/`--nodelay` duplicado, pps só em UDP com `--len`, TCP em bits/s,
+`timeout(1)` para o k do compromise. Só compilado: o Iperf não está instalado no host; fica para o teste em Docker.
+
 ---
 
 ## 🚧 Em andamento / próximo imediato
@@ -294,6 +327,47 @@ Hoje, k e o critério de término são escolhidos sem métrica nenhuma (`Technic
 Pontos em aberto: estimador de Hurst online (janelas deslizantes, wavelets como no OpenLiTGen), qual agregado medir
 (bytes ou pacotes por intervalo, no trace inteiro ou por fluxo), a malha de controle (que parâmetro mexer, com que
 passo) e o custo dentro do gerador. Isso extrapola a ideia original do SIMITAR; avaliar se cabe aqui ou num sucessor.
+
+**Destino (usuário, 2026-12-23): o DeepTG, sucessor do SIMITAR.** O DeepTG deve reunir, lado a lado, GANs, LLMs,
+ARIMA (clássico), cadeias de Markov (sem ML), forecasting do estado da arte e a realimentação pelo expoente de Hurst.
+O modelo deve ficar conceitualmente simples e crescer **na horizontal** (mais modelos concorrendo, como o AIC/BIC
+faz no SIMITAR), não em profundidade (nada de dezenas de camadas, como no LiTGen). A maior complexidade que o
+usuário quer acrescentar é justamente esta: o **ajuste automático dos hiperparâmetros por realimentação**, e a malha
+de controle pode ficar mais elaborada. Em aberto: manter a base de código do SIMITAR ou começar do zero. As demais
+ideias do usuário estão registradas em `Temp/`.
+
+#### 🧊🎬📐 Novo modelo de tamanho de pacote: pdf bimodal de Castro et al.
+
+Ideia do usuário (2026-12-23): incluir um modelo de tamanho de pacote da literatura, citado na dissertação, além dos
+ajustes atuais. Hoje cada fluxo separa os tamanhos em dois modos (≤ 500 bytes e > 500) e ajusta, em cada modo,
+`constant` (média), `normal` (momentos) e `exponential-me`, ordenados por AIC/BIC (`ModelFitter::fitModelsPsSize`).
+Não há uso da moda.
+
+**Referências (dissertação, cap. 2 e 3.4; PDFs em `Docs/References/PacketSize/`):**
+- Castro, Kumar, Alencar, Fonseca, *A packet distribution traffic model for computer networks*, ITS 2010
+  (`packet-distribution-model`): **o modelo**. Uma pdf bimodal de um parâmetro, no tamanho normalizado pela MTU
+  (w ∈ (0, u)):
+  p(w) = exp(−[arccos((2w − u)/u)]² / (2σ²)) / (2σ √(2π) √(u² − (2w − u)²)), σ > 1, ajustado por mínimos quadrados ao
+  histograma. σ ≈ 2,7–4,3 em LAN/torrent/FTP e 10–36 em traces de Internet por protocolo. Baixado.
+- Castro, Alencar, Fonseca, *Probability density functions of the packet length for computer networks with bimodal
+  traffic*, IJCNC 5(3), 2013, doi:10.5121/ijcnc.2013.5302: versão de periódico; propõe pdf baseada em normal ou
+  beta conforme o tráfego. **Não baixado** (o CORE bloqueia download automático):
+  https://core.ac.uk/download/357296816.pdf
+- Castro, tese de doutorado (UFCG, 2011): o mesmo modelo, com pdf e CDF. Baixado.
+- Ostrowsky, da Fonseca, Melo, *A traffic model for UDP flows*, ICC 2007 (`udp-flows-model`): modos em 120 e 1350
+  bytes, corte em 750 bytes. O PDF do ICC não é público; baixada a versão de periódico, *A multiscaling traffic model
+  for UDP streams* (SIMPAT, 2012), da página do prof. Nelson da Fonseca.
+- Varet, Larrieu, *Realistic network traffic profile generation: theory and practice*, CIS 7(2), 2014
+  (`sourcesonoff-paper`). **Não baixado** (o HAL bloqueia download automático): https://hal.science/hal-00955420
+
+**Observações para a implementação:**
+- Com θ = arccos((2w − u)/u), a pdf de Castro corresponde a θ normal com desvio σ, truncado em [0, π]: o sorteio seria
+  w = u(1 + cos θ)/2, e o ajuste poderia ser por máxima verossimilhança em vez de mínimos quadrados no histograma.
+  Hipótese a conferir na tese.
+- O modelo descreve os dois modos de uma vez; entraria como candidato ao lado do par de modos atual, competindo no
+  AIC/BIC. Isso exige comparar verossimilhanças da mistura de dois modos com as de um modelo único.
+- Divergência a decidir: a dissertação (3.4) define o corte dos modos em **750 bytes** (como Ostrowsky et al.), mas o
+  código usa **500**.
 
 ---
 
