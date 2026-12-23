@@ -16,6 +16,7 @@ namespace simitar
 namespace core
 {
 using namespace simitar::utils;
+using namespace simitar::statistics;
 
 
 NetworkFlow::NetworkFlow()

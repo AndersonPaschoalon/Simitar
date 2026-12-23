@@ -13,6 +13,7 @@ namespace flows
 {
 using namespace simitar::core;
 using namespace simitar::utils;
+using namespace simitar::statistics;
 
 namespace
 {

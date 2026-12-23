@@ -41,8 +41,8 @@ public:
 	template<typename T> bool isEqual(const T* vet1, const T* vet2,
 			const int size);
 	template<typename T> bool isEqual(const T val1, const T val2);
-	bool compareDouble(double val1, double val2);
-	bool compareDouble(double val1, double val2, double acErr);
+	static bool compareDouble(double val1, double val2);
+	static bool compareDouble(double val1, double val2, double acErr);
 	void wait_int(string msg);
 	void wait_int();
 	void print(list<double>& theList);

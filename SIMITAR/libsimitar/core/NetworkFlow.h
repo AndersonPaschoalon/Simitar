@@ -36,7 +36,7 @@
 //local includes
 #include "core/Defines.h"
 #include "core/Protocol.h"
-#include "core/StochasticModelFit.h"
+#include "statistics/StochasticModelFit.h"
 #include "utils/RegressionTests.h"
 #include "utils/cfunctions.h"
 #include "utils/SimitarWorkspace.h"
@@ -55,6 +55,7 @@ namespace simitar
 {
 namespace core
 {
+using statistics::StochasticModelFit;
 
 class NetworkFlow
 {

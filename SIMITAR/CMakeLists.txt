@@ -152,6 +152,7 @@ file(GLOB_RECURSE SIMITAR_LIB_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar/core/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar/db/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar/flows/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar/statistics/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/libsimitar/utils/*.cpp)
 # the engines whose dependency is missing are not built
 if(NOT SIMITAR_HAVE_LIBTINS)

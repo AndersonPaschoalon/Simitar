@@ -18,14 +18,14 @@
 #include <chrono>
 
 #include "core/Defines.h"
-#include "core/StochasticModels.h"
+#include "statistics/StochasticModels.h"
 #include "utils/RegressionTests.h"
 
 using namespace arma;
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 using utils::RegressionTests;
 
@@ -817,7 +817,7 @@ private:
 //int compareBic(const void* a, const void* b);
 //int compareAic(const void* a, const void* b);
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar
 
 #endif /* STOCHASTICMODELFIT_H_ */

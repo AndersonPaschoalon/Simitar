@@ -9,7 +9,7 @@
 #define TINSFLOW_H_
 
 #include "flows/DummyFlow.h"
-#include "core/StochasticSampler.h"
+#include "statistics/StochasticSampler.h"
 #include <tins/tins.h>
 
 using namespace Tins;
@@ -78,7 +78,7 @@ private:
 	 */
 	unsigned int drawFrameSize(bool mode1);
 
-	core::StochasticSampler m_sampler;
+	statistics::StochasticSampler m_sampler;
 	bool m_samplerSeeded;
 };
 

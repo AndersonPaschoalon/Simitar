@@ -7,11 +7,11 @@
 #include <cmath>
 #include <limits>
 
-#include "core/StochasticModels.h"
+#include "statistics/StochasticModels.h"
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 
 namespace
@@ -341,5 +341,5 @@ const DistributionFamily* distributionFamily(const std::string& name)
 	return NULL;
 }
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar

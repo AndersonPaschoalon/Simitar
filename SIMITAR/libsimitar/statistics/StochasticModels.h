@@ -24,7 +24,7 @@
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 
 /**
@@ -116,7 +116,7 @@ const StochasticModelInfo* stochasticModelInfo(const std::string& label);
  */
 const DistributionFamily* distributionFamily(const std::string& name);
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar
 
 #endif /* STOCHASTICMODELS_H_ */

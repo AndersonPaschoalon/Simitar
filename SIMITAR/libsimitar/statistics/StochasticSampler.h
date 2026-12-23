@@ -12,11 +12,11 @@
 #include <cstdint>
 #include <random>
 
-#include "core/StochasticModelFit.h"
+#include "statistics/StochasticModelFit.h"
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 
 class StochasticSampler
@@ -52,7 +52,7 @@ private:
 	std::mt19937_64 m_engine;
 };
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar
 
 #endif /* STOCHASTICSAMPLER_H_ */

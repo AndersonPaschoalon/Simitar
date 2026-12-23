@@ -5,11 +5,11 @@
  *      Author: anderson
  */
 
-#include "core/StochasticModelFit.h"
+#include "statistics/StochasticModelFit.h"
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 
 const char * StochasticModelFit::LABEL_WEIBULL = "weibull";
@@ -26,5 +26,5 @@ const char * StochasticModelFit::LABEL_CONSTANT = "constant";
 const char * StochasticModelFit::LABEL_SINGLE_PACKET = "single-packet";
 const char * StochasticModelFit::LABEL_NO_MODEL = "no-model-selected";
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar

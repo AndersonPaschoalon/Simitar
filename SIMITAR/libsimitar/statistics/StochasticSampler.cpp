@@ -4,11 +4,11 @@
 
 #include <cmath>
 
-#include "core/StochasticSampler.h"
+#include "statistics/StochasticSampler.h"
 
 namespace simitar
 {
-namespace core
+namespace statistics
 {
 
 namespace
@@ -57,5 +57,5 @@ bool StochasticSampler::bernoulli(double p)
 	return dist(m_engine);
 }
 
-} // namespace core
+} // namespace statistics
 } // namespace simitar
