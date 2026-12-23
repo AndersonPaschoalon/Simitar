@@ -205,7 +205,7 @@ private:
 	/**
 	 * A close zero value, but greater (to calc tangent of a vector)
 	 */
-	double almost_zero = 000001;
+	double almost_zero = 0.000001;
 
 	/**
 	 * A close one value, but smaller (to calc tangent of a vector)
