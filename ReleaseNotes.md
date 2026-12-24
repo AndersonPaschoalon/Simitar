@@ -172,6 +172,11 @@ releases are listed on the GitHub releases page.
   refused the TCP commands (its 128 KB default write exceeded one second
   of a slow flow) or sent no data (writes below 92 bytes): TCP flows now
   write the mean payload, at least 92 bytes.
+- The analyzer read the arrival times of the database as single-precision
+  floats (`std::stof`), with a resolution of about 30 µs at 350 s, which
+  quantized the inter-packet times of long traces; they are now read in
+  double precision. No selected model of the traces of the repository
+  changes.
 - The sniffer read no packet under Python 3.14 or later, which uv chooses
   on a clean host; `requires-python` is now below 3.14.
 - The sniffer printed its help and exited with status 0 on any error,

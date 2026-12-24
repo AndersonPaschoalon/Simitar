@@ -275,6 +275,20 @@ médio do período, semente vinda do `--seed`, servidor reinicia o `ITGRecv` qua
 Iperf: `--num` em bytes, sem `--bind`/`--ttl`/`--nodelay` duplicado, pps só em UDP com `--len`, TCP em bits/s,
 `timeout(1)` para o k do compromise. Só compilado: o Iperf não está instalado no host; fica para o teste em Docker.
 
+#### ✅🎬🐳 Teste da instalação do zero em Docker
+
+Teste da instalação do zero num container Ubuntu 24.04, seguindo os Steps 1–6 do README. Os arquivos ficam em `SIMITAR/tests/docker/`:
+- `Dockerfile`: clona o branch do GitHub;
+- `engines-check.sh`: roda o analyzer, os 3 engines nos 3 critérios com 2 descritores, e o round trip pelo sniffer.
+
+Resultado: build sem warnings, 4 engines, 33 testes ok. O teste achou e corrigiu 4 defeitos que o host escondia:
+- **Sniffer:** o uv escolhia Python 3.15, e o PyShark 0.6 não lê nada a partir do 3.14. O projeto agora exige `requires-python <3.14`.
+- **Sniffer:** engolia erros e saía com status 0, e deixava trace vazio no banco, que derruba o analyzer.
+- **Iperf 2.1.9:** recusava o TCP por causa do `--len` padrão de 128 KB, e não manda dados com escrita < 92 B. Agora `--len` = payload médio, no mínimo 92.
+- **libtins:** abortava com IP vazio (descritor arboc de 2017). Agora usa o endereço não especificado, com warning.
+
+Commits 2567f6f..227aa46 (dev/v0.5).
+
 ---
 
 ## 🚧 Em andamento / próximo imediato

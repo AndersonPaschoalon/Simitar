@@ -837,6 +837,24 @@ number of flows; we did not profile it. Before the change of the
 regression, the CTD of the traces the original code could process was
 identical to the one it wrote (Section 3.3).
 
+To test the analyzer on a long flow, we built a synthetic trace of one
+TCP flow with 3.5 million packets, whose inter-packet times are
+exponential with a rate of 10 000 packets per second (350 s). The
+analyzer completed it in 3 h 02 min, with a peak memory of 1.5 GB; the
+time is spent in the fits, which it runs once for each time scale. The
+first runs exposed a defect of the original code: the database layer read
+the arrival times with `std::stof`, as single-precision floats, whose
+resolution is about 30 µs at 350 s. The inter-packet times, 100 µs on
+average, were quantized, and the analyzer selected a gamma model of shape
+0.70. With the times read in double precision, it selects a gamma of
+shape 1.005 and a mean of 99.98 µs, followed by a Weibull of shape 1.0008
+and by the exponential (10 001.6 packets per second); the three differ by
+less than 60 in an AIC of −5.7 × 10⁷, as expected of the two families
+that contain the exponential. On the traces of the repository, which
+last at most 10 s and whose times keep a resolution of 1 µs or better as
+floats, the correction changes no selected model: in the 3351 flows of
+`lgw10s`, the median relative change of the parameters is 6 × 10⁻¹³.
+
 ### 4.5 Tests and round trip
 
 All the unit tests pass. "All fitting", which failed since 2017, passed
@@ -1028,6 +1046,10 @@ the bounded loop over the models; the mean payload as packet size; the
 seed of `ITGSend`; the restart of `ITGRecv`; the removal of `--bind`,
 `--ttl`, and the repeated `--nodelay`; `DummyFlow::runCommand`; the
 write length of the TCP flows of Iperf.
+
+**A.11 Database: double precision.** `DatabaseSqlite3::string_to_double`
+and `DatabaseSqlite3::max` read with `std::stod` instead of `std::stof`
+(Section 4.4).
 
 **A.10 Clean installation.** `SIMITAR/tests/docker/` (`Dockerfile`,
 `engines-check.sh`); `requires-python` below 3.14; the errors of the
