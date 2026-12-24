@@ -709,7 +709,7 @@ inline double ModelFitter::logLikehood(const vec& data,
 		cerr << "Warning, no valid stochastic function selected: "
 				<< functionName << endl
 				<< "Likehood logarithm seted to -Inf (worst as possible)\n";
-		return (datum::inf);
+		return (-datum::inf);
 	}
 
 	double L = .0;

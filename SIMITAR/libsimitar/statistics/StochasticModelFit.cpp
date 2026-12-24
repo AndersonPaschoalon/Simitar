@@ -183,7 +183,7 @@ StochasticModelFit& StochasticModelFit::operator=(const StochasticModelFit& othe
 
 void StochasticModelFit::print() const
 {
-	cout << this->strModelName() << "(" << this->m_param1 << ", " << this->m_param1 << ") "
+	cout << this->strModelName() << "(" << this->m_param1 << ", " << this->m_param2 << ") "
 			<< "aic=" << this->m_aic << ", bic=" << this->m_bic << endl;
 }
 
