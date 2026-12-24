@@ -16,6 +16,7 @@
 #include <iostream>
 #include <iomanip>
 #include <string>
+#include <sstream>
 #include <list>
 #include <armadillo>
 #include <vector>
@@ -147,13 +148,27 @@ void list2str(std::list<uint> theList, char* str);
 void list2str(std::list<unsigned long int> theList, char* str);
 
 /**
- * @brief Converts a list into a comma-separated string. Declared only: no definition exists in the library.
+ * @brief Converts a list into a comma-separated string, each value written
+ * with operator<<.
  *
  * @param theList Values to convert.
  * @param str Output string.
  */
 template<typename T>
-void list2str(std::list<T> theList, std::string str);
+void list2str(const std::list<T>& theList, std::string& str)
+{
+	std::ostringstream out;
+	for (typename std::list<T>::const_iterator it = theList.begin();
+			it != theList.end(); it++)
+	{
+		if (it != theList.begin())
+		{
+			out << ",";
+		}
+		out << *it;
+	}
+	str = out.str();
+}
 
 /**
  * @brief Convert a integer written in a C string format to int type.
@@ -333,8 +348,7 @@ char** str_split(char* a_str, const char a_delim);
 void scalar_product(std::list<double>& theList, double scalar);
 
 /**
- * @brief Compares two doubles with an absolute tolerance. Declared only: the
- * library defines a function named isEqual, not isEquals.
+ * @brief Compares two doubles with an absolute tolerance.
  * @param a First value.
  * @param b Second value.
  * @param epsilon Absolute tolerance.

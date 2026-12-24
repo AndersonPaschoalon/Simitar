@@ -223,12 +223,12 @@ private:
 	const string& getInfoCaptureDate() const;
 
 	/**
-	 * Returns the capture interface of the trace (declared, not implemented).
+	 * Returns the capture interface of the trace (not stored in the CTD).
 	 */
 	const string& getInfoCaptureInterface() const;
 
 	/**
-	 * Sets the capture interface of the trace (declared, not implemented).
+	 * Sets the capture interface of the trace (not stored in the CTD).
 	 */
 	void setInfoCaptureInterface(const string& infoCaptureInterface);
 
@@ -258,7 +258,7 @@ private:
 
 	//atributes
 	//std::string m_trafficGenEngine;
-	//std::string info_captureInterface;
+	std::string info_captureInterface;
 	std::string info_tracename;
 	std::string info_captureDate;
 	std::string info_commentaries;
@@ -323,9 +323,12 @@ private:
 	static const char * PROP_TINYFLOW_AVERAGE_PACKET_SIZE_MODE1;
 	static const char * PROP_TINYFLOW_AVERAGE_PACKET_SIZE_MODE2;
 
-	// Reads a destination IP and MAC address from a file (declared, not implemented).
-	int getDstIpMac(uint& counter, const char* filename, char* ipAddr,
-			char* MacAddr);
+	// Reads, in turn, the destination IP and MAC addresses of a file with one
+	// "ip,mac" pair per line ("-" for no MAC): counter is the line to read,
+	// from 0, and advances, wrapping around at the end of the file. Returns 0,
+	// or -1 when the file is missing or empty (127.0.0.1 and no MAC).
+	int getDstIpMac(uint& counter, const std::string& filename,
+			std::string& ipAddr, std::string& macAddr);
 	// Gets the name and IPv4 address of the first non-loopback interface.
 	inline int getLocalIfIp(char* interface, char* ipaddr);
 	// Gets the IPv4 address of the given interface.
@@ -340,6 +343,8 @@ private:
 	bool test_setFileIpMac();
 	// Test: reads the local interface and IP address.
 	bool test_getLocalIp();
+	// Test: reads the destination addresses of a file in turn.
+	bool test_getDstIpMac();
 };
 
 } // namespace core

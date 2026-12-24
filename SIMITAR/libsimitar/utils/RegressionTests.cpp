@@ -7,6 +7,8 @@
 
 #include "utils/RegressionTests.h"
 
+#include <ctime>
+
 namespace simitar
 {
 namespace utils
@@ -120,6 +122,14 @@ void RegressionTests::print(list<int>& theList)
 		cout << *it << ", ";
 	}
 	cout << "]" << endl;
+}
+
+string strLog(const string& msg)
+{
+	const std::time_t now = std::time(nullptr);
+	char stamp[32];
+	std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+	return (string(stamp) + " " + msg);
 }
 
 } // namespace utils

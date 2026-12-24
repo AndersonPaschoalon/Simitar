@@ -476,6 +476,13 @@ void cfunctions_unitytests()
 	rt.printTestResult("test_cumulativeDistribution",
 			test_cumulativeDistribution());
 	rt.printTestResult("scalar_product", test_scalar_prod());
+	rt.printTestResult("isEquals", isEquals(1.0, 1.0005) && !isEquals(1.0, 1.002)
+			&& isEquals(1.0, 1.002, 0.01));
+	std::string joined;
+	list2str(std::list<int>({ 1, 2, 3 }), joined);
+	bool joinedOk = (joined == "1,2,3");
+	list2str(std::list<std::string>(), joined);
+	rt.printTestResult("list2str (template)", joinedOk && joined.empty());
 
 }
 
@@ -627,6 +634,11 @@ bool test_cumulativeDistribution()
 //std::cout << "clist: " << buffer << std::endl;
 
 	return (true);
+}
+
+bool isEquals(double a, double b, double epsilon)
+{
+	return (std::fabs(a - b) < epsilon);
 }
 
 bool test_list2str()

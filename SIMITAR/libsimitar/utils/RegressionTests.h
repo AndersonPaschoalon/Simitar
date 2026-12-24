@@ -28,17 +28,20 @@ namespace utils
 {
 
 /**
- * @brief Formats a log message. Declared only: no definition exists in the library.
+ * @brief Formats a log message, preceded by the local date and time.
  * @param msg Message text.
- * @return Formatted message.
+ * @return The message as "YYYY-MM-DD HH:MM:SS msg".
  */
 string strLog(const string& msg);
 /**
- * @brief Prints a log message. Declared only: no definition exists in the library.
+ * @brief Prints a value on the standard output, followed by a new line.
  * @param output Value to print.
  */
 template<typename T>
-void printLog(T output);
+void printLog(T output)
+{
+	cout << output << endl;
+}
 
 /**
  * @brief Helpers for the regression tests of the library classes: headers,

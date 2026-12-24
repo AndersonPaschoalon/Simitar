@@ -7,6 +7,9 @@
 
 #include "core/NetworkTrace.h"
 
+#include <fstream>
+#include <utility>
+
 namespace simitar
 {
 namespace core
@@ -404,6 +407,17 @@ const std::string& NetworkTrace::getInfoCaptureDate() const
 void NetworkTrace::setInfoCaptureDate(const std::string& infoCaptureDate)
 {
 	this->info_captureDate = infoCaptureDate;
+}
+
+const std::string& NetworkTrace::getInfoCaptureInterface() const
+{
+	return this->info_captureInterface;
+}
+
+void NetworkTrace::setInfoCaptureInterface(
+		const std::string& infoCaptureInterface)
+{
+	this->info_captureInterface = infoCaptureInterface;
 }
 
 const std::string& NetworkTrace::getInfoCommentaries() const
@@ -912,6 +926,7 @@ void NetworkTrace::regression_tests()
 			this->test_OnOffSizes());
 	rt.printTestResult("FileIpMac", this->test_setFileIpMac());
 	rt.printTestResult("Local IP", this->test_getLocalIp());
+	rt.printTestResult("Destination IP and MAC", this->test_getDstIpMac());
 }
 
 bool NetworkTrace::test_readWrite2XML()
@@ -1013,6 +1028,66 @@ bool NetworkTrace::test_setFileIpMac()
 	tempTrace.writeToFile(workspace.test_ctd_ipmac());
 
 	return (true);
+}
+
+int NetworkTrace::getDstIpMac(uint& counter, const std::string& filename,
+		std::string& ipAddr, std::string& macAddr)
+{
+	std::vector<std::pair<std::string, std::string>> addresses;
+	std::ifstream file(filename);
+	std::string line;
+	while (std::getline(file, line))
+	{
+		if (line.empty())
+		{
+			continue;
+		}
+		const size_t comma = line.find(',');
+		std::string ip = line.substr(0, comma);
+		std::string mac = (comma == std::string::npos) ? "" : line.substr(comma + 1);
+		if (mac == "-")
+		{
+			mac = "";
+		}
+		addresses.push_back(std::make_pair(ip, mac));
+	}
+	if (addresses.empty())
+	{
+		PLOG_WARN << "the file of addresses `" << filename
+				<< "` is missing or empty; using 127.0.0.1";
+		ipAddr = "127.0.0.1";
+		macAddr = "";
+		return (-1);
+	}
+	counter = counter % addresses.size();
+	ipAddr = addresses[counter].first;
+	macAddr = addresses[counter].second;
+	counter = (counter + 1) % addresses.size();
+	return (0);
+}
+
+bool NetworkTrace::test_getDstIpMac()
+{
+	SimitarWorkspace workspace = SimitarWorkspace();
+	const std::string ipmac = workspace.test_ipmac_file();
+	const std::string file = ipmac.substr(0, ipmac.rfind('/') + 1)
+			+ "dst-ip-mac.csv";
+	{
+		std::ofstream out(file);
+		out << "10.0.0.2,d6:7e:75:ce:db:30\n10.0.0.3,-\n";
+	}
+	uint counter = 0;
+	std::string ip, mac;
+	bool ok = this->getDstIpMac(counter, file, ip, mac) == 0
+			&& ip == "10.0.0.2" && mac == "d6:7e:75:ce:db:30" && counter == 1;
+	ok = ok && this->getDstIpMac(counter, file, ip, mac) == 0
+			&& ip == "10.0.0.3" && mac == "" && counter == 0;
+	ok = ok && this->getDstIpMac(counter, file, ip, mac) == 0
+			&& ip == "10.0.0.2";
+	std::remove(file.c_str());
+	ok = ok && this->getDstIpMac(counter, file, ip, mac) == -1
+			&& ip == "127.0.0.1";
+	return (ok);
 }
 
 bool NetworkTrace::test_getLocalIp()
