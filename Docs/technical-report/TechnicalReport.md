@@ -862,7 +862,7 @@ after the fix of the Cauchy fit (Section 3.3); its expected parameters for
 the four regressions are now the exact least-squares lines (Section 3.4),
 and the test of the gradient descent gave way to a test of the
 regression. A new test checks the weighted fits, the lognormal, and the
-gamma (Section 3.4); the 33 tests pass. The test "Read and Write to
+gamma (Section 3.4); the 33 tests pass, and the three tests of Appendix A.12 bring them to 36. The test "Read and Write to
 the XML" failed because its fixture still had an attribute the CTD no
 longer writes (`trafficGenEngine`); we fixed the fixture.
 
@@ -1046,6 +1046,16 @@ the bounded loop over the models; the mean payload as packet size; the
 seed of `ITGSend`; the restart of `ITGRecv`; the removal of `--bind`,
 `--ttl`, and the repeated `--nodelay`; `DummyFlow::runCommand`; the
 write length of the TCP flows of Iperf.
+
+**A.12 Library: undefined methods and two defects.** Implemented, with
+unit tests, the methods that were declared but never defined:
+`NetworkTrace::getInfoCaptureInterface`, `setInfoCaptureInterface` and
+`getDstIpMac` (which reads, in turn, the "ip,mac" pairs of a file),
+`utils::strLog`, `utils::printLog`, `utils::isEquals`, and the template
+`utils::list2str`. `ModelFitter::logLikehood` returns −∞, not +∞, for a
+model of unknown family, which would otherwise win in the information
+criteria; `StochasticModelFit::print` prints both parameters. The unit
+tests are now 36.
 
 **A.11 Database: double precision.** `DatabaseSqlite3::string_to_double`
 and `DatabaseSqlite3::max` read with `std::stod` instead of `std::stof`

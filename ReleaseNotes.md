@@ -177,6 +177,14 @@ releases are listed on the GitHub releases page.
   quantized the inter-packet times of long traces; they are now read in
   double precision. No selected model of the traces of the repository
   changes.
+- `ModelFitter::logLikehood` returned +∞ for a model of unknown family,
+  which gives it an AIC and a BIC of −∞, the best; it returns −∞.
+- `StochasticModelFit::print` printed the first parameter twice.
+- Methods declared but never defined are implemented, with unit tests:
+  `NetworkTrace::getInfoCaptureInterface`/`setInfoCaptureInterface`,
+  `NetworkTrace::getDstIpMac` (now with `std::string` outputs),
+  `utils::strLog`, `utils::printLog`, `utils::isEquals`, and the template
+  `utils::list2str` (whose output string was passed by value).
 - The sniffer read no packet under Python 3.14 or later, which uv chooses
   on a clean host; `requires-python` is now below 3.14.
 - The sniffer printed its help and exited with status 0 on any error,
